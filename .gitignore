@@ -1,0 +1,16 @@
+# private data and secrets stay local
+node_modules/
+.env
+.env.*
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+data/
+logs/
+*.log
+*.tmp
+overlay.json
+*.pem
+*.key
+.claude/
