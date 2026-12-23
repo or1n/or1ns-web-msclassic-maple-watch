@@ -8,6 +8,7 @@ import { adoptCss } from "/shared/js/css-sheet.mjs";
 import { loadSkillBuild, skillBuildView, bindSkillBuild, fitLevels, buffSeconds } from "/shared/js/skill-build.mjs";
 import { openSection } from "/shared/js/collapse.mjs";
 import { toast } from "/shared/js/feedback.mjs";
+import { appOwns, sendToApp, setApps, onOwner, speechMs } from "/hub/js/output.mjs";
 import { workerUrl } from "/shared/js/worker-url.mjs";
 import { $, COUNT_CHOICES, COUNT_DEFAULT, LABEL, REPEAT_KEY, SH, SOUNDS, SW, TICK, banner, endAlert, frameCount, frozenShown, nagFn, nags, play, playChosen, playTone, preset, save, state, stopNags, stops, stream, useProc } from "./br-core.mjs";
 import { armBase, armPoll, armRecording, beginRecording, cfgOf, disarm, drawReview, postJson, rec, recTimer, review, set_rec, set_review, stopRecording } from "./br-record.mjs";
@@ -21,16 +22,17 @@ import { buffAlertsOn } from "/hub/js/parse-rate-store.mjs";
 // It is part of this page (same script, same capture), so it costs nothing extra; closing it changes nothing else.
 let pip = null;
 const PIP_CSS = `body{margin:0;font:600 13px/1.3 system-ui,"Segoe UI",sans-serif;background:#12161c;color:#e8edf3}
-ul{list-style:none;margin:0;padding:6px}li{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:4px 6px;border-radius:6px}
+canvas{display:block;width:100%;aspect-ratio:16/9}ul{list-style:none;margin:0;padding:6px}li{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:4px 6px;border-radius:6px}
 li+li{margin-top:2px}img{width:24px;height:24px;image-rendering:pixelated}b{font-variant-numeric:tabular-nums}
 .on b{color:#5fd38d}.grey{opacity:.55}.gone{background:#7a2a2a;animation:f 1s steps(2) infinite}@keyframes f{50%{background:#a83a3a}}
 p{margin:6px 10px;color:#9aa4b1;font-weight:400;font-size:11px}`;
 async function popOut() {
   if (!("documentPictureInPicture" in window)) { banner("Pop out needs Chrome 116 or newer"); return; }
   if (pip) { pip.focus?.(); return; }
-  pip = await documentPictureInPicture.requestWindow({ width: 260, height: Math.min(480, 40 + preset().buffs.length * 34) });
+  if (appOwns()) { banner("MWatch is connected: it draws on the game, so there is no pop out"); return; }
+  pip = await documentPictureInPicture.requestWindow({ width: 480, height: Math.min(640, 290 + preset().buffs.length * 34) });
   adoptCss(PIP_CSS, pip.document, pip);
-  pip.document.title = "Buffs";
+  pip.document.title = "Maple Watch alerts";
   pip.document.body.addEventListener("click", stopNags);   // a click on it stops the recast sound, like the banner
   pip.addEventListener("pagehide", () => { pip = null; });
   renderPip();
@@ -40,9 +42,13 @@ const buffPic = (src, size) => (!src ? html`<span></span>` : String(src).startsW
 export function renderPip() {
   if (!pip) return;
   const p = preset();
-  draw(html`<ul>${p.buffs.map((b, i) => b.off ? nothing : html`<li class=${statusOf[i]?.cls || "grey"}>${buffPic(b.icon, 24)}<span>${b.name}</span><b>${statusOf[i]?.text || ""}</b></li>`)}</ul>${stream ? nothing : html`<p>Not watching: share the window in Maple Watch.</p>`}`, pip.document.body);
+  draw(html`<canvas aria-label="Alerts that are on"></canvas><ul>${p.buffs.map((b, i) => b.off ? nothing : html`<li class=${statusOf[i]?.cls || "grey"}>${buffPic(b.icon, 24)}<span>${b.name}</span><b>${statusOf[i]?.text || ""}</b></li>`)}</ul>${stream ? nothing : html`<p>Not watching: share the window in Maple Watch.</p>`}`, pip.document.body);
 }
 $("popout").addEventListener("click", popOut);
+/** The alert picture of the pop out, or null while it is closed. */
+export const pipCanvas = () => pip?.document.querySelector("canvas") ?? null;
+// either-or: with MWatch connected the pop out closes, the overlay on the game takes its place
+onOwner((o) => { const b = $("popout"); b.disabled = o === "app"; b.textContent = "Pop out (stays on top)"; if (o === "app") pip?.close(); });
 
 // ---- speed, once a second: what the capture delivers and what the watching costs ----
 function showPerf() {
@@ -103,9 +109,10 @@ const bwSeen = { ok: null, at: 0, err: "" };
 async function checkMWatch() {
   try { const j = await (await fetch("/api/mwatch/state", { cache: "no-store" })).json(); bwSeen.ok = (j.apps || 0) > 0; bwSeen.err = ""; }
   catch (e) { bwSeen.ok = null; bwSeen.err = String(e?.message || e); }
+  if (bwSeen.ok !== null) setApps(bwSeen.ok ? 1 : 0);
   bwSeen.at = Date.now(); /** @type {any} */ (window).__bwatcher = bwSeen;
   const el = $("bwStat"), btn = $("bwOpen"); if (!el) return;
-  el.textContent = bwSeen.ok ? "MWatch: connected" : bwSeen.ok === false ? "MWatch: not running" : "MWatch: hub not reachable (" + bwSeen.err + ")";
+  el.textContent = bwSeen.ok ? "MWatch connected: sound and overlay come from it" : bwSeen.ok === false ? "MWatch not running: sound and alerts stay in this browser" : "MWatch: hub not reachable (" + bwSeen.err + ")";
   el.className = "note " + (bwSeen.ok ? "on" : "gone");
   if (btn) btn.hidden = !!bwSeen.ok;
 }
@@ -141,6 +148,7 @@ export function countdownStep(b, secs) {
 // until the buff is up again. The buff's stop time ends all three.
 export const voices = {};
 function sayThen(text, c, done) {
+  if (appOwns()) { sendToApp({ say: text, pitch: c.pitch, rate: c.rate, voice: c.voiceName || "" }); setTimeout(done, speechMs(text, c.rate)); return; }
   if (!("speechSynthesis" in window)) return;
   try { const u = new SpeechSynthesisUtterance(text); u.pitch = c.pitch; u.rate = c.rate; const v = speechSynthesis.getVoices().find((x) => x.name === c.voiceName); if (v) u.voice = v; u.onend = done; u.onerror = done; speechSynthesis.speak(u); } catch {}
 }

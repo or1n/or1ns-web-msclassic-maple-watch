@@ -12,6 +12,10 @@ import { shareBus } from "/hub/js/watch-bus.mjs";
 import { mountVitals, resetSession, attachShare, detachShare, fullFrame, readCost, setAreas as setVitalsAreas, lastRead as readRecords } from "/hub/js/vitals-reader.mjs";
 import { buffReads } from "/hub/js/br-match2.mjs";
 import { mountOverlayTab } from "/hub/js/overlay-tab.mjs";
+import { startBrowserAlerts } from "/hub/js/browser-alerts.mjs";
+import { createValues } from "/hub/js/overlay-values.mjs";
+import { playChosen, nags } from "/hub/js/br-core.mjs";
+import { pipCanvas } from "/hub/js/br-ui.mjs";
 import { startCaptureMonitor } from "/hub/js/capture-monitor.mjs";
 import * as brCore from "/hub/js/br-core.mjs";
 import { onFps, onShed, getShed, getFps, setBuffAlerts } from "/hub/js/parse-rate-store.mjs";
@@ -147,7 +151,7 @@ onShed(() => mapReader.setIntervalMs(periodMs(mapFps(getFps(), getShed()))));
 mountHotkeys($("hotkeysHost"), { profile: PROFILE_ID });
 const sessions = mountSessions($("sessionsHost"), { onQuickReset: resetSession, profile: PROFILE_ID, currentMap: () => ({ id: clock.current, name: clock.current != null ? mapNames.get(clock.current) || "" : "" }) });
 const openHistory = () => { sessions.load(); const d = /** @type {HTMLDialogElement} */ ($("historyDlg")); if (!d.open) d.showModal(); };
-const overlayTab = mountOverlayTab($("overlayHost"), {
+const overlayDeps = {
   barHost: $("barHost"), openHistory,
   profile: PROFILE_ID, sessions, hpmp, monitor, brCore, setBuffAlerts, readCost, lastRead: readRecords, buffReads,
   reading: () => lastReading,
@@ -158,7 +162,10 @@ const overlayTab = mountOverlayTab($("overlayHost"), {
   setVitalsAreas, setMapHint: (r) => mapReader.setHint(r),
   mapLayout: () => mapReader.status.layout || "none",
   mapInfo: () => { const m = mapReader.current, name = m?.name || (clock.current != null ? mapNames.get(clock.current) || "" : ""); return { name, confidence: m ? m.confidence : null, state: !name ? "none" : m && m.confidence >= 0.9 ? "ok" : "warn" }; },
-});
+};
+const overlayTab = mountOverlayTab($("overlayHost"), overlayDeps);
+startBrowserAlerts({ doc: () => overlayTab.store.doc, values: createValues(overlayDeps), reading: () => lastReading, sharing: () => !!fullFrame(), perHour: () => sessions.snapshot().perHour ?? null,
+  chime: playChosen, canvas: pipCanvas, goneBuffs: () => Object.keys(nags).map(Number) });
 initTabs({ onHistory: openHistory, onShow: (id) => { loadMaps(); if (["setup", "alerts", "vitals"].includes(id)) overlayTab.show(id); } });
 settleLayout($("watch-grid"), { quietMs: 60 });   // T15: safety net only: reveals once the grid reported its first pack plus a short quiet time (the causes are reserved below)
 // One window, no page scroll: every tab fills the window below its own top edge (CSS `.ui-cols`, `.ui-shell-pages`); the footer and jump buttons are hidden here.

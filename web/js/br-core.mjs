@@ -1,4 +1,5 @@
 // Maple Watch reader: settings, sounds and capture (split from buff-reader.mjs).
+import { appOwns, sendToApp } from "/hub/js/output.mjs";
 import { initShell } from "/shared/js/shell.mjs";
 import { html, fresh } from "/shared/js/view.mjs";
 import { enableCollapse } from "/shared/js/collapse.mjs";
@@ -73,6 +74,7 @@ try { soundSel.value = localStorage.getItem(SOUND_KEY) || "chime"; } catch {}
 soundSel.addEventListener("change", () => { try { localStorage.setItem(SOUND_KEY, soundSel.value); } catch {} });
 let ctx = null;
 export function play(notes) {
+  if (appOwns()) { sendToApp({ notes }); return; }   // either-or: MWatch plays it
   try {
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
     const t0 = ctx.currentTime;

@@ -141,6 +141,16 @@ export const liveRoutes = createRouteTable()
       if (list !== lastSavedList) { lastSavedList = list; mkdir(join(DATA, "mwatch"), { recursive: true }).then(() => writeFile(join(DATA, "mwatch", "buffs.json"), list)).catch(() => {}); }
       return send(req, res, 200, { ok: true, seq: buffState.seq });
   } })
+  .add({ method: "POST", limit: 4096, path: "/api/mwatch/play", body: BODY["/api/mwatch/play"], summary: "A sound for MWatch to play in place of the browser: notes [[hz, at s, length s]] or a line to say. 503 when MWatch is not connected.", handler: async (req, res, c) => {
+    const { send } = c;
+      const body = c.body, within = (v, lo, hi, d) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Number(v))) : d);
+      const notes = (Array.isArray(body.notes) ? body.notes : []).slice(0, 16).filter((n) => Array.isArray(n) && n.every(Number.isFinite)).map(([hz, at, len]) => [within(hz, 50, 8000, 440), within(at, 0, 5, 0), within(len, 0.01, 2, 0.1)]);
+      const say = String(body.say ?? "").slice(0, 120);
+      if (!notes.length && !say) return send(req, res, 400, { error: "notes or say required" });
+      if (![...buffClients].some((x) => x.who === "app")) return send(req, res, 503, { error: "MWatch is not running" });
+      broadcast("app", "sound", say ? { say, pitch: within(body.pitch, 0.5, 2, 1), rate: within(body.rate, 0.5, 2, 1), voice: String(body.voice ?? "").slice(0, 120) } : { notes });
+      return send(req, res, 200, { ok: true });
+  } })
   .add({ method: "POST", limit: 4096, path: "/api/mwatch/command", body: BODY["/api/mwatch/command"], summary: "Write /api/mwatch/command", handler: async (req, res, c) => {
     const { send } = c;
       const body = c.body;
