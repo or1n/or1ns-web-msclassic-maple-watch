@@ -4,6 +4,8 @@ const SAMPLE = { hp: [8420, 10000], mp: [3100, 5200], exp: [41.7, 100], expCur: 
 const fmt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "m" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(Math.round(n)));
 const clock = (ms) => { const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return `${h}:${String(m).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
 /** A potion or food (not a skill): added as an item, or with no skill behind it. */
+/** The game's own picture for a buff, or "": an item's plain 1x picture (no shadow baked in), a skill's icon. */
+export const gamePicture = (b) => (!b?.gameId ? "" : isItemBuff(b) ? `/data/sprites/items/iconRaw/${b.gameId}.png` : `/data/sprites/skills/${String(b.gameId).padStart(7, "0")}/icon.png`);
 export const isItemBuff = (b) => b?.src === "item" || (b?.src !== "skill" && !b?.durKey && !!b?.gameId);
 export function presetBuffs() { try { const st = JSON.parse(localStorage.getItem("msc.mwatch.v5") || "{}"), p = (st.presets || []).find((x) => x.id === st.active) || (st.presets || [])[0]; return (p?.buffs || []).filter((b) => b.name); } catch { return []; } }
 /** @param {{ reading: () => any, sessions: { snapshot: () => any }, mapRead: () => { name: string }, liveBuffs?: () => ({ buff: any, left: number, duration: number }[] | null) }} deps liveBuffs: the buffs up right now, null while the game is not shared (samples are drawn then) */
@@ -20,7 +22,7 @@ export function createValues(deps) {
   const imgs = new Map();
   const img = (src) => { if (!src) return null; let i = imgs.get(src); if (!i) { i = new Image(); i.crossOrigin = "anonymous"; i.src = src; imgs.set(src, i); } return i; };
   // an item sits in the game's slot as its plain 1x picture (no shadow baked in); skills use their icon
-  const srcOf = (b) => (isItemBuff(b) && b?.gameId ? `/data/sprites/items/iconRaw/${b.gameId}.png` : b?.icon ? "/api/icon?src=" + encodeURIComponent(b.icon) : b?.full || "");
+  const srcOf = (b) => (gamePicture(b) || (b?.icon ? "/api/icon?src=" + encodeURIComponent(b.icon) : b?.full || ""));
   return function values(pick = 0) {
     const bs = presetBuffs(), b = bs[pick] || bs[0], r = deps.reading() || {}, ss = deps.sessions.snapshot(), live = (v, d) => (v && v.max ? [v.cur, v.max] : d);
     const [hc, hm] = live(r.hp, SAMPLE.hp), [mc, mm] = live(r.mp, SAMPLE.mp), ep = r.exp ? Number(r.exp.pct) : SAMPLE.exp[0], run = !!ss.running;

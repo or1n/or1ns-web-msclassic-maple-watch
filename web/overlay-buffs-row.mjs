@@ -33,6 +33,23 @@ const SLOT = pic("ui/BuffIcon/IconBase/0.png");
 const SHADES = Array.from({ length: 16 }, (_, k) => pic(`ui/SkillIcon/CoolTime/${k}.png`)), MINUTES = Array.from({ length: 10 }, (_, k) => pic(`ui/Basic/ItemNo/${k}.png`));
 const ready = (i) => !!i?.complete && i.naturalWidth > 0;
 
+/** The game draws a buff slot (with its picture and shade) slightly see-through; the numbers on it are solid. */
+export const SLOT_ALPHA = 0.83;
+let LAYER = null;
+/** The slot as one 32 x 32 picture, or null where there is no canvas to build it on. */
+function slotLayer(b, shade) {
+  if (typeof document === "undefined") return null;
+  LAYER ??= Object.assign(document.createElement("canvas"), { width: 32, height: 32 });
+  const g = LAYER.getContext("2d"); g.clearRect(0, 0, 32, 32); g.imageSmoothingEnabled = false;
+  if (ready(SLOT)) g.drawImage(SLOT, 0, 0);
+  if (b.img?.complete && b.img.naturalWidth) {
+    const nw = b.img.naturalWidth, nh = b.img.naturalHeight, r = b.item && nw <= 32 && nh <= 32 ? itemRect(nw, nh) : { x: 0, y: 0, w: 32, h: 32 };
+    g.drawImage(b.img, r.x, r.y, r.w, r.h);
+  }
+  if (shade != null && ready(SHADES[shade])) g.drawImage(SHADES[shade], 0, 0);
+  return LAYER;
+}
+
 /** The shade picture for a buff: 0 covers the whole icon, 15 nothing; the covered part is the part of the time already gone. null = draw none. */
 export const shadeIndex = (left, duration) => (Number.isFinite(left) && duration > 0 ? Math.max(0, Math.min(15, Math.floor((16 * left) / duration))) : null);
 /** What the game writes on a buff: whole minutes from 60 s, seconds from 59 down to 5, nothing in the last 4. */
@@ -74,12 +91,16 @@ export function drawBuffsRow(ctx, x, y, w, buffs, s, { panel = true, skin = "pan
   buffs.forEach((b, i) => {
     const sl = L.slots[i], bx = x + sl.x, by = y + sl.y;
     if (boxes) paintOps(ctx, cornered(plateOps(skin, { x: bx - boxX, y: by - boxY, w: s + 2 * boxX, h: s + 2 * boxY }, line), corners));   // the background's section frame, one per buff
-    if (plate && SLOT?.complete && SLOT.naturalWidth) drawSprite(ctx, SLOT, bx, by, s, s);
-    if (b.img?.complete && b.img.naturalWidth) {
-      const nw = b.img.naturalWidth, nh = b.img.naturalHeight;
-      if (b.item && nw <= 32 && nh <= 32) { const r = itemRect(nw, nh); drawSprite(ctx, b.img, bx + r.x * u, by + r.y * u, r.w * u, r.h * u); } else drawSprite(ctx, b.img, bx, by, s, s);
+    const k = shadeIndex(b.left, b.duration), layer = plate ? slotLayer(b, k) : null;
+    if (layer) { const a = ctx.globalAlpha; ctx.globalAlpha = a * SLOT_ALPHA; drawSprite(ctx, layer, bx, by, s, s); ctx.globalAlpha = a; }
+    else {
+      if (plate && ready(SLOT)) drawSprite(ctx, SLOT, bx, by, s, s);
+      if (b.img?.complete && b.img.naturalWidth) {
+        const nw = b.img.naturalWidth, nh = b.img.naturalHeight;
+        if (b.item && nw <= 32 && nh <= 32) { const r = itemRect(nw, nh); drawSprite(ctx, b.img, bx + r.x * u, by + r.y * u, r.w * u, r.h * u); } else drawSprite(ctx, b.img, bx, by, s, s);
+      }
+      if (plate && k != null && ready(SHADES[k])) drawSprite(ctx, SHADES[k], bx, by, s, s);
     }
-    const k = shadeIndex(b.left, b.duration); if (plate && k != null && ready(SHADES[k])) drawSprite(ctx, SHADES[k], bx, by, s, s);
     const t = timeShown(b.left); if (!t) return;
     if (t.kind === "sec") drawSeconds(ctx, t.value, bx, by, s);
     else if (ready(MINUTES[t.value])) drawSprite(ctx, MINUTES[t.value], bx + u, by + s - (MINUTES[t.value].naturalHeight + 1) * u, MINUTES[t.value].naturalWidth * u, MINUTES[t.value].naturalHeight * u);
