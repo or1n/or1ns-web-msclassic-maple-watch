@@ -83,3 +83,10 @@ test("game-font picture: a short EXP number with the percent apart from it is fo
   const v = scanFrame(px, W, H, fonts).vitals;
   assert.deepEqual([v.exp?.cur, v.exp?.pct], [877, 0.12]);
 });
+
+test("a single number is named by the colour of the gauge under it", () => {
+  const line = [{ text: "1288/1315", box: { x: 10, y: 10, w: 50, h: 7 }, font: "mainbar-gauge", score: 0.9 }];
+  assert.equal(parseVitals(line, () => [0, 90, 220]).mp.cur, 1288);
+  assert.equal(parseVitals(line, () => [200, 20, 10]).hp.cur, 1288);
+  assert.equal(parseVitals(line).hp.cur, 1288);
+});

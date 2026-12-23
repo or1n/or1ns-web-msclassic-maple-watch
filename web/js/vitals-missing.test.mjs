@@ -15,3 +15,9 @@ test("the search slows down once it keeps finding nothing", async () => {
   assert.equal(searchEvery(0), 1500);
   assert.equal(searchEvery(GIVE_UP), 15000);
 });
+
+test("a 4K window is tried at the default and the other interface sizes", async () => {
+  const { readWidths } = await import("./vitals-missing.mjs");
+  assert.deepEqual(readWidths(3840), [1366, 1920, 2560, 1280, 3840]);
+  assert.deepEqual(readWidths(1366), [1366]);
+});

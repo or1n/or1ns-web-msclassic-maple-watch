@@ -161,15 +161,16 @@ export function parseVitals(lines, colourAt = null) {
   pairs.sort((a, b) => b.score - a.score || (a.font === "mainbar-gauge" ? -1 : 1));
   const uniq = []; for (const p of pairs) if (!uniq.some((q) => overlap(q.box, p.box) > 0.5)) uniq.push(p);
   const two = uniq.slice(0, 2);
+  // red minus blue of the gauge under a number: clearly below zero is the blue MP gauge
+  const tone = (p) => { const c = colourAt(p.box.x + Math.floor(p.box.w / 2), p.box.y + p.box.h + 1); return c ? c[0] - c[2] : 0; };
   if (two.length === 2) {
     const [a, b] = two, sameRow = Math.abs(a.box.y - b.box.y) <= 3, first = sameRow ? (a.box.x <= b.box.x ? [a, b] : [b, a]) : (a.box.y <= b.box.y ? [a, b] : [b, a]);
     let [hp, mp] = first;
     if (colourAt) {                                                       // the gauge's colour beats the place: red is HP, blue is MP
-      const tone = (p) => { const c = colourAt(p.box.x + Math.floor(p.box.w / 2), p.box.y + p.box.h + 1); return c ? c[0] - c[2] : 0; };
       if (tone(hp) < -25 && tone(mp) > 25) [hp, mp] = [mp, hp];
     }
     out.hp = hp; out.mp = mp;
-  } else if (two.length === 1) out.hp = two[0];
+  } else if (two.length === 1) out[colourAt && tone(two[0]) < -25 ? "mp" : "hp"] = two[0];   // one number alone: its gauge says which it is
   return out;
 }
 

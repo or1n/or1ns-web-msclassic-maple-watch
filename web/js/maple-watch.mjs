@@ -9,7 +9,7 @@ import { drawProgress } from "/shared/js/lazy-section.mjs";
 import { pagePrefetch } from "/shared/js/prefetch-queue.mjs";
 import { errorBanner } from "/shared/js/data-states.mjs";
 import { shareBus } from "/hub/js/watch-bus.mjs";
-import { mountVitals, resetSession, attachShare, detachShare, fullFrame, readCost, setAreas as setVitalsAreas, lastRead as readRecords } from "/hub/js/vitals-reader.mjs";
+import { mountVitals, resetSession, attachShare, detachShare, fullFrame, rawFrame, readCost, setAreas as setVitalsAreas, lastRead as readRecords } from "/hub/js/vitals-reader.mjs";
 import { buffReads } from "/hub/js/br-match2.mjs";
 import { mountOverlayTab } from "/hub/js/overlay-tab.mjs";
 import { startBrowserAlerts } from "/hub/js/browser-alerts.mjs";
@@ -164,7 +164,7 @@ const overlayDeps = {
   profile: PROFILE_ID, sessions, hpmp, monitor, brCore, setBuffAlerts, readCost, lastRead: readRecords, buffReads,
   reading: () => lastReading,
   liveBuffs: () => (fullFrame() ? brCore.preset().buffs.flatMap((buff, i) => (statusOf[i]?.cls === "on" ? [{ buff, left: leftOf(i) ?? NaN, duration: realDur(buff) }] : [])) : null),
-  grab: () => { const c = fullFrame(); return c ? { source: c, w: c.width, h: c.height } : null; },
+  grab: () => { const c = fullFrame(); return c ? { source: c, hi: rawFrame()?.source, w: c.width, h: c.height } : null; },
   shareState: () => !!fullFrame(), askShare: () => shareBus.ask.share(),
   mapRead: () => ({ name: mapReader.current?.name || (clock.current != null ? mapNames.get(clock.current) || "" : "") }),
   mapRecord: () => mapReader.lastRead(),

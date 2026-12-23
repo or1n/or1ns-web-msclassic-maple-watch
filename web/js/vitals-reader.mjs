@@ -1,8 +1,9 @@
 import { padArea } from "/hub/js/pin-area.mjs";
-import { missingKeys, mergeBoxes, RESCAN_MS, GIVE_UP, searchEvery } from "/hub/js/vitals-missing.mjs";
+import { missingKeys, mergeBoxes, RESCAN_MS, GIVE_UP, searchEvery, readWidths } from "/hub/js/vitals-missing.mjs";
 import { html, svg, nothing, draw, ref, sty } from "/shared/js/view.mjs";
 import { workerUrl } from "/shared/js/worker-url.mjs";
 import { toast } from "/shared/js/feedback.mjs";
+import { knownWidth, rememberWidth, iconWidth, orderWidths } from "./ui-width.mjs";
 import { reading } from "./reading-gate.mjs";
 import { createTracker, short, duration } from "/formulas/exp.mjs";
 import { createCapture, ticker } from "/hub/js/capture.mjs";
@@ -18,7 +19,7 @@ const saved = load();
 const AREAS_KEY = "msclassic.vitals.areas.v1";
 const loadAreas = () => { try { const a = JSON.parse(localStorage.getItem(AREAS_KEY)); const ok = (r) => (r && r.w > 0.01 && r.h > 0.01 ? { x: +r.x, y: +r.y, w: +r.w, h: +r.h } : null); return { vitals: ok(a?.vitals), exp: ok(a?.exp) }; } catch { return { vitals: null, exp: null }; } };
 const saveAreas = () => { try { localStorage.setItem(AREAS_KEY, JSON.stringify(S.areas)); } catch { /* not kept */ } };
-const S = { empty: 0, expMisses: 0, pinFails: 0, fps: 5, areas: { vitals: null, exp: null }, pick: null, scanStep: 0, scanKey: "all", part: null, sharing: false, status: "Not sharing", ready: false, hp: null, mp: null, exp: null, boxes: null, tol: "strict", misses: 0, lastSeen: 0, windowMs: 0, sprites: true, scanMs: null, readMs: null, error: "", stats: null, series: [], lines: [] };
+const S = { empty: 0, width: 0, expMisses: 0, pinFails: 0, fps: 5, areas: { vitals: null, exp: null }, pick: null, scanStep: 0, scanKey: "all", part: null, sharing: false, status: "Not sharing", ready: false, hp: null, mp: null, exp: null, boxes: null, tol: "strict", misses: 0, lastSeen: 0, windowMs: 0, sprites: true, scanMs: null, readMs: null, error: "", stats: null, series: [], lines: [] };
 S.areas = loadAreas();
 /** For looking at what the scanner sees (the lines it found), from the browser console: __vitals.lines */
 globalThis.__vitals = S;
@@ -45,7 +46,7 @@ function onWorker(e) {
   if (m.type === "scan") {
     S.scanMs = m.ms; S.lines = m.lines;
     if (S.scanKey === "all") {
-      if (m.vitals.hp || m.vitals.mp || m.vitals.exp) { S.boxes = mergeBoxes(S.boxes, m.boxes); S.tol = m.tolerance; S.misses = 0; S.empty = 0; apply(m.vitals); S.status = "Reading"; } else if (!S.boxes) { if (S.areas.vitals || S.areas.exp) S.pinFails++; S.status = "Looking for the status bar…"; if (++S.empty === GIVE_UP) gaveUp(); }
+      if (m.vitals.hp || m.vitals.mp || m.vitals.exp) { S.boxes = mergeBoxes(S.boxes, m.boxes); S.tol = m.tolerance; S.misses = 0; rememberWidth(cap.size.w, S.width); S.empty = 0; apply(m.vitals); S.status = "Reading"; } else if (!S.boxes) { if (S.areas.vitals || S.areas.exp) S.pinFails++; S.status = "Looking for the status bar…"; if (++S.empty === GIVE_UP) gaveUp(); }
     } else {   // an HP and MP area and an EXP area: each is scanned on its own, then the finds are put together
       S.part = S.part || { boxes: {}, vitals: {} };
       for (const k of S.scanKey === "vitals" ? ["hp", "mp"] : ["exp"]) { if (m.boxes?.[k]) S.part.boxes[k] = m.boxes[k]; if (m.vitals?.[k]) S.part.vitals[k] = m.vitals[k]; }
@@ -90,7 +91,10 @@ function step() {
   if (!cap.active || !worker || !S.ready || busy || !reading.on()) return;
   const now = performance.now();
   if (!S.boxes && now - lastScan < searchEvery(S.empty)) return;
-  const g = cap.grab(grabFraction()); if (!g) return; lastGrab = g; busy = true; id++;
+  // the game draws its interface at 1366 wide by default; other UI sizes draw it smaller, so each empty search tries the next width
+  // the interface width is worked out once and remembered; until then each empty search tries the next likely one
+  const vw = cap.size.w, widths = orderWidths(readWidths(vw), knownWidth(vw), iconWidth(vw)), width = S.boxes ? S.width : widths[S.empty % widths.length], g = cap.grab(grabFraction(), width); if (!g) return;
+  S.width = width; lastGrab = g; busy = true; id++;
   // while something is still missing, the whole status bar is searched now and then: what was found keeps being read in between
   const again = S.boxes && missingKeys(S.boxes).length > 0 && now - lastScan >= RESCAN_MS;
   if (!S.boxes || again) { lastScan = now; const plan = again ? { key: "all", region: null } : scanPlan(g); S.scanKey = plan.key; worker.postMessage({ type: "scan", id, rgba: g.rgba, w: g.w, h: g.h, region: plan.region }, [g.rgba]); }
@@ -120,6 +124,7 @@ export async function attachShare(stream) {
 }
 /** The whole shared window as a canvas (or null when nothing is shared): the one capture every reader uses. */
 export const fullFrame = () => cap.full();
+export const rawFrame = () => cap.raw();
 /** What one read costs now (ms, measured in the reader worker), for the parse rate card. */
 /**
  * What was read, as plain records (last-read.mjs): { hp, mp, exp, level } with the box in pixels of the whole shared picture (game size),

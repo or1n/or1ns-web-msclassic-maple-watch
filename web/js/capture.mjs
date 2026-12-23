@@ -2,8 +2,9 @@
 // Frames come from the capture track itself (MediaStreamTrackProcessor), which keeps delivering while the tab is in the background; a hidden <video> would stop.
 // A window bigger than the game's own 1366 px (a 4K screen, Windows display scaling) is read at 1366: the game draws its pixels bigger, the page takes them back.
 import { workerUrl } from "/shared/js/worker-url.mjs";
+import { BASE_WIDTH, knownWidth } from "./ui-width.mjs";
 
-export const GAME_WIDTH = 1366;
+export const GAME_WIDTH = BASE_WIDTH;
 
 export function createCapture() {
   const video = document.createElement("video"); video.muted = true; video.playsInline = true;
@@ -43,19 +44,21 @@ export function createCapture() {
      * The bottom part of the window (the status bar is there) at the game's size: { rgba, w, h, vw, vh, y0 } where y0 is the row of the full picture it starts at.
      * fraction: how much of the window's height, counted from the bottom.
      */
-    grab(fraction = 0.4) {
+    grab(fraction = 0.4, width = GAME_WIDTH) {
       const { w: vw, h: vh } = size(); if (!stream || !vw) return null;
-      const rs = Math.min(1, GAME_WIDTH / vw), fw = Math.round(vw * rs), fh = Math.round(vh * rs), h = Math.max(20, Math.round(fh * fraction)), sy = vh - Math.round(h / rs);
+      const rs = Math.min(1, width / vw), fw = Math.round(vw * rs), fh = Math.round(vh * rs), h = Math.max(20, Math.round(fh * fraction)), sy = vh - Math.round(h / rs);
       if (cv.width !== fw || cv.height !== h) { cv.width = fw; cv.height = h; }
       cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = "high";
       try { cx.drawImage(source(), 0, sy, vw, vh - sy, 0, 0, fw, h); } catch { return null; }
       const d = cx.getImageData(0, 0, fw, h);
       return { rgba: d.data.buffer, w: fw, h, vw, vh, y0: fh - h };
     },
+    /** The newest frame at the window's own resolution, for previews that are zoomed: { source, w, h } or null. */
+    raw() { const { w, h } = size(); return stream && w ? { source: source(), w, h } : null; },
     /** The whole window as it is now, at the game's own size: for choosing where HP, MP and EXP are read. */
     full() {
       const { w: vw, h: vh } = size(); if (!stream || !vw) return null;
-      const rs = Math.min(1, GAME_WIDTH / vw), fw = Math.round(vw * rs), fh = Math.round(vh * rs);
+      const rs = Math.min(1, (knownWidth(vw) ?? GAME_WIDTH) / vw), fw = Math.round(vw * rs), fh = Math.round(vh * rs);
       if (fullCv.width !== fw || fullCv.height !== fh) { fullCv.width = fw; fullCv.height = fh; }
       try { fullCx.drawImage(source(), 0, 0, vw, vh, 0, 0, fw, fh); } catch { return null; }
       return fullCv;

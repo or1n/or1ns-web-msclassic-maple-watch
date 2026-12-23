@@ -3,6 +3,8 @@ export const RESCAN_MS = 5000;
 // A search of the whole bar is the expensive step: after this many in a row found nothing it slows down and the page says what to do.
 export const GIVE_UP = 10;
 export const searchEvery = (empty) => (empty < GIVE_UP ? 1500 : 15000);
+/** Widths to shrink a window of width vw to before reading: the game's 1366 first, then the usual interface sizes (2x, 1.5x, 3x, 1x). */
+export const readWidths = (vw) => [...new Set([1366, vw / 2, vw / 1.5, vw / 3, vw].map(Math.round).filter((w) => w >= 1000 && w <= vw))].concat(vw < 1000 ? [vw] : []);
 const KEYS = ["hp", "mp", "exp"];
 /** @param {Record<string, any> | null} boxes @returns {string[]} */
 export const missingKeys = (boxes) => KEYS.filter((k) => !boxes?.[k]);
