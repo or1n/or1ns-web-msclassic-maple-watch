@@ -3,7 +3,7 @@
   "defaults": { "preset": "game", "frame": true, "outline": true, "gradient": "panel", "labelPos": "above", "valuePos": "above", "percentPos": "hidden", "labelSize": 1, "valueSize": 1, "barHeight": 1, "gap": 1, "stripes": "soft", "rowPad": 0, "colPad": 10, "buffSize": 1.35, "buffGap": 5, "buffPad": 5, "buffStyle": "plate", "buffBack": true, "markColor": "", "buffAlign": "center" },
   "enums": {
     "preset": [ "game", "white", "compact", "minimal", "top-strip", "outline-only", "custom" ],
-    "gradient": [ "off", "panel", "top", "white", "window", "minimap", "wood", "parchment", "lime", "rose", "dusk" ],
+    "gradient": [ "off", "panel", "top", "white", "window", "minimap", "wood", "parchment", "lime", "rose", "dusk", "inventory", "equip", "stats", "options", "keyboard", "shop", "notice", "special", "beauty", "scroll", "book", "sticky", "tooltip", "wooden" ],
     "buffAlign": [ "left", "center", "right" ],
     "labelPos": [ "above", "inside-left", "inside-center", "inside-right", "beside", "hidden" ],
     "valuePos": [ "above", "inside-left", "inside-center", "inside-right", "beside", "hidden" ],
@@ -12,15 +12,15 @@
     "buffStyle": [ "plate", "icon" ]
   },
   "ranges": {
-    "labelSize": [ 0.5, 3 ],
-    "valueSize": [ 0.5, 3 ],
-    "barHeight": [ 0.5, 3 ],
-    "gap": [ 0, 8 ],
-    "rowPad": [ 0, 12 ],
-    "colPad": [ 0, 40 ],
-    "buffSize": [ 0.5, 3 ],
-    "buffGap": [ 0, 24 ],
-    "buffPad": [ 0, 24 ]
+    "labelSize": [ 0.5, 5 ],
+    "valueSize": [ 0.5, 5 ],
+    "barHeight": [ 0.5, 6 ],
+    "gap": [ 0, 100 ],
+    "rowPad": [ 0, 60 ],
+    "colPad": [ 0, 200 ],
+    "buffSize": [ 0.5, 5 ],
+    "buffGap": [ 0, 100 ],
+    "buffPad": [ 0, 100 ]
   },
   "labels": {
     "preset": { "game": "MapleStory (game look)", "white": "MapleStory (white UI)", "compact": "Compact", "minimal": "Minimal", "top-strip": "Top strip", "outline-only": "Outline only", "custom": "Custom" },

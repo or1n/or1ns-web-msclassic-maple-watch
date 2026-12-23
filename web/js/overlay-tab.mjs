@@ -13,6 +13,7 @@ import { createSetupTab } from "/hub/js/watch-setup.mjs";
 import { createElementsTab } from "/hub/js/elements-tab.mjs";
 import { mergePanels } from "/formulas/overlay-v4-migrate.mjs";
 import { addFromTemplate } from "/hub/js/element-presets.mjs";
+import { createProfileCards } from "/hub/js/profile-cards.mjs";
 
 export const OVERLAY_TABS = ["setup", "alerts", "vitals"];
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -30,6 +31,7 @@ export function mountOverlayTab(root, deps) {
     after: (d) => { d.parts.buffs.on = d.elements.some((e) => e.kind === "alert" && e.on && e.trigger?.source === "buff"); },
   });
   const common = { wide: () => root.getBoundingClientRect().width >= 1250, pictureMs: () => { const f = pr().fps; return f ? 1000 / f : 1e9; }, store, ui, deps, toast, sections: memoryStore, redraw, values, grab: deps.grab, buffs: () => presetBuffs().map((b, i) => ({ id: b.id ?? i + 1, name: b.name })), cap, capHost, goto: (t) => { location.hash = "#" + t; } };
+  common.profiles = createProfileCards({ store, deps, toast, redraw, confirm: (title, text, ok) => ask({ title, text, ok }), refresh: () => { redraw(); tabs[tab]?.refresh?.(); } });
   const tabs = { setup: createSetupTab(common), alerts: createElementsTab(common, "alert"), vitals: createElementsTab(common, "panel") };
   /** The old systems follow the document: buff alerts on/off, the HP and MP alerts of the profile, the parse rate, the buff area of the readers. */
   function syncOut() {

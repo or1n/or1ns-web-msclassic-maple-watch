@@ -10,13 +10,16 @@ import { BAR_STYLES } from "/formulas/overlay-v3.mjs";
 const D = () => LOOK.defaults;
 const range = (key, lo, hi) => /** @type {any} */ (LOOK.ranges)[key] ?? [lo, hi];
 const PRESET = { game: "Game", white: "White", compact: "Compact", minimal: "Minimal", "top-strip": "Top strip", "outline-only": "Outline", custom: "Custom" };
-const BACK = { off: "None", panel: "Dark", top: "Gradient", white: "White", window: "Window blue", minimap: "Minimap", wood: "Wood", parchment: "Book page", lime: "Green", rose: "Rose", dusk: "Dusk" };
+const BACK = { off: "None", panel: "Dark", top: "Gradient", white: "White", window: "Window blue", minimap: "Minimap", wood: "Wood", parchment: "Book page", lime: "Green", rose: "Rose", dusk: "Dusk", inventory: "Inventory", equip: "Equip window", stats: "Stat window", options: "Options", keyboard: "Key config", shop: "Cash shop", notice: "Notice box", special: "Special preview", beauty: "Beauty album", scroll: "Scroll", book: "Open book", sticky: "Shop sign", tooltip: "Tooltip", wooden: "Shop counter" };
 /** @type {[string, string][]} */
 const MARKS = [["", "Own shade"], ["#ffffff", "White"], ["#000000", "Black"], ["#ffd23c", "Yellow"], ["#ff8c1a", "Orange"], ["#ff3b30", "Red"], ["#3ddc57", "Green"], ["#2fd6f0", "Cyan"], ["#3f6bff", "Blue"], ["#b45cff", "Purple"], ["#ff5fa8", "Pink"]];
 const BAR = { game: ["Game gauge", [[2, 4, 28, 8, 0.35], [2, 4, 20, 8], [2, 5, 20, 2, 0.6]]], maple: ["Maple gauge", [[1, 2, 30, 12, 0.25], [3, 4, 18, 8]]], plain: ["Plain bar", [[2, 6, 28, 4, 0.35], [2, 6, 18, 4]]],
   party: ["Party gauge (white rim)", [[1, 3, 30, 1], [1, 12, 30, 1], [1, 4, 1, 8], [30, 4, 1, 8], [3, 5, 18, 6]]], boss: ["Boss gauge (shaded)", [[2, 4, 28, 8, 0.25], [2, 4, 20, 3, 0.7], [2, 7, 20, 2], [2, 9, 20, 3, 0.45]]],
   gloss: ["Glossy button bar", [[3, 3, 26, 10, 0.3], [4, 4, 18, 8], [5, 5, 16, 3, 0.5]]], cells: ["Pixel cells", [[2, 4, 4, 8], [7, 4, 4, 8], [12, 4, 4, 8], [17, 4, 4, 8], [22, 4, 4, 8, 0.3], [27, 4, 3, 8, 0.3]]],
-  capsule: ["Capsule (slider)", [[5, 3, 22, 1], [5, 12, 22, 1], [3, 4, 2, 8], [27, 4, 2, 8], [6, 6, 14, 4]]] };
+  capsule: ["Capsule (slider)", [[5, 3, 22, 1], [5, 12, 22, 1], [3, 4, 2, 8], [27, 4, 2, 8], [6, 6, 14, 4]]],
+  slots: ["Quick slots", [[2, 3, 6, 10], [9, 3, 6, 10], [16, 3, 6, 10], [23, 3, 6, 10, 0.3]]], scroll: ["Scroll rod", [[1, 2, 3, 12], [28, 2, 3, 12], [5, 5, 15, 6], [20, 5, 7, 6, 0.3]]],
+  bevel: ["Bevel button", [[2, 3, 28, 2, 0.6], [2, 5, 2, 8, 0.6], [5, 6, 16, 6]]], neon: ["Neon line", [[2, 6, 28, 4, 0.3], [2, 7, 18, 2]]],
+  stat: ["Stat row", [[2, 4, 28, 8, 0.25], [3, 5, 18, 6], [3, 11, 18, 1, 0.5]]], knob: ["Slider", [[2, 7, 28, 2, 0.35], [2, 7, 16, 2], [15, 4, 7, 8]]] };
 const STRIPE = {
   none: ["No 10 % marks", [[2, 4, 28, 8]]],
   soft: ["Soft marks", [[2, 4, 8, 8], [11, 4, 9, 8, 0.7], [21, 4, 9, 8]]],

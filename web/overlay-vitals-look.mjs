@@ -2,8 +2,8 @@
 // positions, sizes, stripes. The maths is vitals-look.mjs (pure, shared vectors with MWatch); pictures are the game's own (see overlay-bar.mjs).
 import { normalizeLook, layoutBlock } from "../formulas/vitals-look.mjs";
 import { drawSprite } from "./overlay-pixel.mjs";
-import { drawGauge, drawBar, drawStripes, drawNums, drawValue, numsWidth, labelImage, gameReady, vertical, inkLabel, WHITE } from "./overlay-bar.mjs";
-import { skinOf } from "../formulas/vitals-skins.mjs";
+import { drawGauge, drawBar, drawStripes, drawNums, drawValue, numsWidth, labelImage, gameReady, vertical, inkLabel, paintOps, WHITE } from "./overlay-bar.mjs";
+import { skinOf, decoOps } from "../formulas/vitals-skins.mjs";
 
 const EDGE = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 /**
@@ -13,7 +13,7 @@ const EDGE = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 
 export function drawBackdrop(ctx, r, look, k) {
   const pv = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
   const skin = skinOf(look.gradient);
-  if (look.gradient !== "off") { ctx.fillStyle = vertical(ctx, r, skin.stops); ctx.beginPath(); ctx.roundRect(r.x + k, r.y + k, r.w - 2 * k, r.h - 2 * k, 4 * k); ctx.fill(); }
+  if (look.gradient !== "off") { ctx.fillStyle = vertical(ctx, r, skin.stops); ctx.beginPath(); ctx.roundRect(r.x + k, r.y + k, r.w - 2 * k, r.h - 2 * k, 4 * k); ctx.fill(); paintOps(ctx, decoOps(look.gradient, r, k)); }
   if (look.frame) { ctx.lineWidth = k; ctx.strokeStyle = skin.rim ?? vertical(ctx, r, ["#e4e6e8", "#8c9094"]); ctx.beginPath(); ctx.roundRect(r.x + k * 1.5, r.y + k * 1.5, r.w - 3 * k, r.h - 3 * k, 4 * k); ctx.stroke(); }
   if (look.outline) { ctx.lineWidth = k; ctx.strokeStyle = skin.outline; ctx.beginPath(); ctx.roundRect(r.x + k / 2, r.y + k / 2, r.w - k, r.h - k, 5 * k); ctx.stroke(); }
   ctx.imageSmoothingEnabled = pv;

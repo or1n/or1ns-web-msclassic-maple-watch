@@ -11,7 +11,7 @@ export const PART_TYPES = ["icon", "key", "text", "bar"];
 export const FONTS = ["system", "sans", "serif", "mono", "maple", "pixel", "impact", "rounded"];
 export const EFFECTS = ["none", "outline", "double", "glow", "neon", "shadow", "3d"];
 export const ANIMS = ["none", "pulse", "blink", "bob", "shake", "slide"];
-export const BAR_STYLES = ["game", "maple", "plain", "party", "boss", "gloss", "cells", "capsule"];
+export const BAR_STYLES = ["game", "maple", "plain", "party", "boss", "gloss", "cells", "capsule", "slots", "scroll", "bevel", "neon", "stat", "knob"];
 export const FLOWS = ["row", "column", "grid"];
 export const WHEN = {
   buff: ["ends", "active", "missing-for"], hp: ["below", "above", "changes"], mp: ["below", "above", "changes"],

@@ -29,7 +29,7 @@ export function foundPart(id, rec) {
 }
 /** A reader record counts as read only when it actually holds something. */
 export const isRead = (rec) => !!(rec && (rec.rect || rec.value != null || rec.text));
-/** @param {{ store: any, ui: any, deps: any, wide: () => boolean, pictureMs: () => number, toast: Function, sections: any, redraw: () => void, cap: () => any, capHost: HTMLElement }} c */
+/** @param {{ store: any, ui: any, deps: any, wide: () => boolean, pictureMs: () => number, toast: Function, sections: any, redraw: () => void, cap: () => any, capHost: HTMLElement, profiles?: any }} c */
 export function createSetupTab(c) {
   const { store, ui, deps } = c, host = document.createElement("div"); host.className = "ui-aspect-host";
   let editor = /** @type {any} */ (null), sel = "buff";
@@ -98,7 +98,7 @@ export function createSetupTab(c) {
     { label: "Place your alerts", hint: "Drag them on the preview", href: "#alerts", done: store.doc.elements.some((e) => e.kind === "alert" && e.on !== false) },
   ];
   return {
-    view() { return html`<div class="ui-cols"><div class="ui-cols__a">${setupSteps(firstRun())}${areaCard()}</div>
+    view() { return html`<div class="ui-cols"><div class="ui-cols__a">${setupSteps(firstRun())}${areaCard()}${c.profiles("setup")}</div>
       <div class="ui-cols__main"><div class="ui-stagewrap">${host}${shareCard(deps, ui, c.redraw)}</div></div>
       <div class="ui-cols__b">${screenCard()}</div>
       <div class="ui-cols__under"><div class="ui-cols__list">${list()}</div><div class="ui-cols__fx">${readerCard()}</div></div></div>`; },

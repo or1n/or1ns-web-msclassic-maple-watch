@@ -66,6 +66,8 @@ export function mountHotkeys(root, { profile }) {
       <span class="ui-savestate" role="status" data-state=${status.state}>${status.text}</span>
     </section>`, root);
   }
+  /** Puts a saved set of keys back (a profile); true when the hub took it. */
+  async function restore(saved) { draft = { ...DEFAULTS, ...saved }; await save(); return status.state === "saved"; }
   view(); reload();
-  return { reload };
+  return { reload, restore };
 }

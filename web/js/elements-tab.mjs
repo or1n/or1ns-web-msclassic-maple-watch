@@ -21,7 +21,7 @@ import { shareCard } from "/hub/js/share-cta.mjs";
 import { showCard } from "/hub/js/panel-props.mjs";
 import { styleCard, textCard, barsCard, buffsCard } from "/hub/js/vitals-look-editor.mjs";
 
-/** @param {{ store: any, ui: any, deps: any, wide: () => boolean, pictureMs: () => number, values: (pick?: number) => any, grab: () => any, toast: Function, sections: any, redraw: () => void, buffs: () => { id: number, name: string }[] }} c @param {"alert" | "panel"} kind */
+/** @param {{ store: any, ui: any, deps: any, wide: () => boolean, pictureMs: () => number, values: (pick?: number) => any, grab: () => any, toast: Function, sections: any, redraw: () => void, buffs: () => { id: number, name: string }[], profiles?: any }} c @param {"alert" | "panel"} kind */
 export function createElementsTab(c, kind) {
   const { store, ui } = c, canvasHost = document.createElement("div"), noun = kind === "alert" ? "Alert" : "Panel";
   canvasHost.className = "ui-aspect-host";
@@ -109,7 +109,7 @@ export function createElementsTab(c, kind) {
     const e = cur(); if (!e) return html`<p class="note" role="status">Preparing the Vitals panel...</p>`;
     const k = elementKit(store, e.id), card = cardsFor();
     return html`<div class="ui-cols ui-cols--studio">
-      <div class="ui-cols__a">${card("content", "Show", showCard(k))}${card("place", "Place", placeBasic(k))}</div>
+      <div class="ui-cols__a">${card("content", "Show", showCard(k))}${card("place", "Place", placeBasic(k))}${c.profiles("vitals")}</div>
       <div class="ui-cols__main"><div class="ui-stagewrap" data-cta="bottom">${canvasHost}${shareCard(c.deps, ui, c.redraw)}</div>
         <div class="row ui-listhead">${history()}<span class="note">Drag the panel to move it.</span></div>${card("barlook", "Style", styleCard(k))}</div>
       <div class="ui-cols__b">${card("text", "Name, value, percent", textCard(k))}${card("bars", "Bars and spacing", barsCard(k))}${e.show?.buffs && e.on ? card("buffs", "Buffs", buffsCard(k)) : nothing}</div></div>`;
@@ -129,7 +129,7 @@ export function createElementsTab(c, kind) {
       if (single) return vitalsView();
       const buffArea = html`<section class="ui-buffarea" aria-label="Which buffs to track"><div class="ui-buffarea__head"><h2>Which buffs to track</h2><details><summary>Add buffs</summary><div>${node("cAdd")}</div></details><details><summary>Rules</summary><div>${node("rulesHost")}</div></details></div><div>${node("cBuffs")}</div></section>`;
       const pp = propsParts();
-      return html`<div class="ui-cols"><div class="ui-cols__a">${pp.a}</div>
+      return html`<div class="ui-cols"><div class="ui-cols__a">${pp.a}${c.profiles("alerts")}</div>
       <div class="ui-cols__main"><div class="ui-stagewrap" data-cta="bottom">${canvasHost}${shareCard(c.deps, ui, c.redraw)}</div>
         <div class="row"><label class="opt"><input type="checkbox" .checked=${play} @change=${(ev) => { play = ev.target.checked; round = null; editor?.refresh(); }}> Play the effects here</label><button class="btn btn--sm" type="button" ?disabled=${!play} @click=${() => { round = null; editor?.refresh(); }}>Replay</button></div></div>
       <div class="ui-cols__b">${pp.b}</div>

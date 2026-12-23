@@ -15,7 +15,7 @@ import { mountOverlayTab } from "/hub/js/overlay-tab.mjs";
 import { startBrowserAlerts } from "/hub/js/browser-alerts.mjs";
 import { createValues } from "/hub/js/overlay-values.mjs";
 import { playChosen, nags } from "/hub/js/br-core.mjs";
-import { pipCanvas } from "/hub/js/br-ui.mjs";
+import { pipCanvas, drawBuffs } from "/hub/js/br-ui.mjs";
 import { startCaptureMonitor } from "/hub/js/capture-monitor.mjs";
 import * as brCore from "/hub/js/br-core.mjs";
 import { onFps, onShed, getShed, getFps, setBuffAlerts } from "/hub/js/parse-rate-store.mjs";
@@ -27,7 +27,7 @@ import { initTabs } from "/hub/js/watch-tabs.mjs";
 import { settleLayout } from "/shared/js/layout-settle.mjs";
 import { createHpMp } from "/hub/js/overlay-hpmp.mjs";
 import { mountSessions } from "/hub/js/sessions-panel.mjs";
-import { mountHotkeys } from "/hub/js/hotkeys-panel.mjs";
+import { mountHotkeys, hotkeyKeys } from "/hub/js/hotkeys-panel.mjs";
 import { indexMaps, matchMap, createMapClock } from "/formulas/map-name.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -148,11 +148,15 @@ const hpmp = createHpMp({ profile: PROFILE_ID, onLog: note });
 const monitor = startCaptureMonitor({ frames: () => brCore.frameCount, readMs: () => readCost().readMs });
 onFps((f) => mapReader.setIntervalMs(periodMs(mapFps(f, getShed()))));   // the map follows the parse rate, up to 4 a second
 onShed(() => mapReader.setIntervalMs(periodMs(mapFps(getFps(), getShed()))));
-mountHotkeys($("hotkeysHost"), { profile: PROFILE_ID });
+const shortcutsCard = mountHotkeys($("hotkeysHost"), { profile: PROFILE_ID });
 const sessions = mountSessions($("sessionsHost"), { onQuickReset: resetSession, profile: PROFILE_ID, currentMap: () => ({ id: clock.current, name: clock.current != null ? mapNames.get(clock.current) || "" : "" }) });
 const openHistory = () => { sessions.load(); const d = /** @type {HTMLDialogElement} */ ($("historyDlg")); if (!d.open) d.showModal(); };
 const overlayDeps = {
   barHost: $("barHost"), openHistory,
+  // what a saved profile takes from outside the overlay document (profile-cards.mjs)
+  reader: { get: () => ({ ...settings.vitals }), set: (v) => { settings = normalize({ ...settings, vitals: v }); save(); } },
+  rules: { get: () => structuredClone(settings.rules), set: (r) => { settings = normalize({ ...settings, rules: r }); save(); renderRules(); } },
+  shortcuts: { get: () => ({ ...hotkeyKeys() }), set: (k) => shortcutsCard.restore(k) }, redrawBuffs: drawBuffs,
   profile: PROFILE_ID, sessions, hpmp, monitor, brCore, setBuffAlerts, readCost, lastRead: readRecords, buffReads,
   reading: () => lastReading,
   grab: () => { const c = fullFrame(); return c ? { source: c, w: c.width, h: c.height } : null; },

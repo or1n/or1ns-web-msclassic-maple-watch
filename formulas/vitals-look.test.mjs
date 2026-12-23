@@ -9,8 +9,8 @@ test("every preset is a full valid option set and normalizing it changes nothing
 });
 test("normalizeLook: nothing = game look, junk falls back, sizes keep 2 decimals and are clamped, stored fields beat the preset", () => {
   assert.deepEqual(normalizeLook(undefined), presetLook("game"));
-  const l = normalizeLook({ preset: "compact", labelPos: "sideways", gap: 99, labelSize: 2.404, frame: true });
-  assert.equal(l.labelPos, "inside-left"); assert.equal(l.gap, 8); assert.equal(l.labelSize, 2.4); assert.equal(l.frame, true); assert.equal(l.gradient, "panel");
+  const l = normalizeLook({ preset: "compact", labelPos: "sideways", gap: 999, labelSize: 2.404, frame: true });
+  assert.equal(l.labelPos, "inside-left"); assert.equal(l.gap, 100); assert.equal(l.labelSize, 2.4); assert.equal(l.frame, true); assert.equal(l.gradient, "panel");
   assert.equal(normalizeLook({ preset: "nope" }).preset, "game");
 });
 test("layout vectors (shared with the C# harness)", () => { for (const c of V.cases) assert.deepEqual(layoutBlock(c.look, c.input), c.expect, c.name); });
