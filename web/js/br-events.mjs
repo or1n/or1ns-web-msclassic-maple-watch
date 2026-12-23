@@ -5,6 +5,7 @@ import { stepValue } from "/shared/js/number-field.mjs";
 import { html, nothing, fresh } from "/shared/js/view.mjs";
 import { itemIcon } from "/shared/js/item-icon.mjs";
 import { buffSeconds, fmtSeconds as fmtS } from "/shared/js/skill-build.mjs";
+import { lengthOf, applyGameLength } from "./buff-length.mjs";
 import { shareBus } from "/hub/js/watch-bus.mjs";
 import { $, AREA, AREA_DEFAULT, COUNT_DEFAULT, FR, ICON, ICON_PX, SW, banner, dragFrom, drawFull, endAlert, frameGrey, frameH, frameW, loop, outlineBox, patchAt, preset, prev, readFrames, save, setArea, setIconPx, set_FR, set_dragFrom, set_frameGrey, set_loop, set_stream, set_useProc, state, stopNags, stream, takeArea, useProc, video } from "./br-core.mjs";
 import { armRecording, cfgOf, drawReview, fixIcon, postJson, rec, recCfg, refFromIcon, review, rvOddOnes, rvRepeats, rvSync, rvTrim, saveRecCfg, saveReview, set_recCfg, set_review, stopRecording } from "./br-record.mjs";
@@ -126,9 +127,8 @@ var SKILLDUR = {};   // var: pushState may ask for a duration before this module
 // seconds per skill level, keyed by the meowdb page path "job/skill" (data/knowledge/skill-durations.json)
 const durKeyOf = (s) => String(s?.source_url || "").split("/skills/")[1] || "";
 export function durTable(b) { return (b?.durKey && SKILLDUR?.[b.durKey]) || null; }
-// the real length of a buff: the skill's own table at the level set for it (Haste level 4), an item's known length (a 10-minute
-// potion), else what its recording measured
-export function realDur(b) { const t = durTable(b); if (t && b.lvl && t[b.lvl - 1]) return t[b.lvl - 1]; return b.known || b.duration || 0; }
+// the real length of a buff (buff-length.mjs): the game's own when it is known, else what was measured
+export function realDur(b) { return lengthOf(b, durTable(b)); }   // a function, not a const: modules in a cycle may ask early
 export const fmtDur = (sec) => (sec >= 60 ? Math.floor(sec / 60) + " min" + (sec % 60 ? " " + (sec % 60) + " s" : "") : sec + " s");
 async function loadLists() {
   try { SKILLDUR = (await (await fetch("/data/knowledge/skill-durations.json")).json()).skills || {}; } catch {}
@@ -140,9 +140,12 @@ async function loadLists() {
   // known lengths: a skill from its level, a potion from its fixed duration
   for (const p of state.presets) for (const b of p.buffs) {
     if (!b.durKey && b.src !== "item") { const s = SKILLS.find((x) => x.name === b.name && SKILLDUR[durKeyOf(x)]); if (s) { b.durKey = durKeyOf(s); fixed++; } }
-    if (b.src === "item" && !b.known) { const it = ITEMS.find((x) => unent(x.name) === b.name); if (it) { b.known = it.duration_min * 60; if (!b.duration) b.duration = b.known; fixed++; } }
+    // a potion or food: the hub's time, every start, so a wrong stored or measured number is put right
+    const it = b.durKey || b.src === "skill" ? null : ITEMS.find((x) => unent(x.name) === b.name);
+    if (it && applyGameLength(b, null, it.duration_min * 60)) fixed++;
     // no level yet: the level whose length is nearest the recorded one, else the max level
     const t = durTable(b); if (t && (!b.lvl || b.lvlGuess)) { const near = b.duration ? t.reduce((k, d, j) => (d && Math.abs(d - b.duration) < Math.abs((t[k] || 0) - b.duration) ? j : k), 0) : t.length - 1; if (b.lvl !== near + 1) { b.lvl = near + 1; fixed++; } if (!b.duration) b.duration = t[near]; delete b.lvlGuess; }
+    if (applyGameLength(b, durTable(b))) fixed++;
   }
   if (fixed) save();
   drawBuffs();

@@ -45,6 +45,9 @@ export function decoOps(gradient, r, k) {
   return out;
 }
 
+/** The same ops with square corners when the look asks for them (the choice holds for every background). */
+export const cornered = (ops, corners) => (corners === "square" ? ops.map((o) => [o[0], o[1], o[2], o[3], o[4], 0]) : ops);
+
 /** The frame behind one section, following its rect (so it moves and grows with the layout); [] for skins without one. */
 export function plateOps(gradient, r, k) {
   const p = SKINS[gradient]?.plate, out = []; if (!p || gradient === "off" || !(r.w > 4 * k && r.h > 3 * k)) return out;

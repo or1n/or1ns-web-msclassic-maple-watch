@@ -4,7 +4,7 @@
 const TABS = [
   { id: "setup", legacy: "vitals", el: "tabOverlay", legacyEl: "tabVitals", label: "Setup" },
   { id: "alerts", legacy: "vitals", el: "tabAlerts", legacyEl: "tabVitals", label: "Alerts" },
-  { id: "vitals", legacy: "vitals", el: "tabPanels", legacyEl: "tabVitals", label: "Vitals" },
+  { id: "vitals", legacy: "vitals", el: "tabPanels", legacyEl: "tabVitals", label: "UI" },
 ];
 const OVERLAY = ["setup", "alerts", "vitals"];
 const ALIAS = { preset: "setup", profile: "setup", buffs: "setup", watch: "setup", design: "setup", looks: "vitals", overlay: "setup", rules: "alerts", map: "setup", readers: "setup", hotkeys: "setup", sessions: "setup" };

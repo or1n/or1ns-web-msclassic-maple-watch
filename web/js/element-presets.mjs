@@ -9,7 +9,7 @@ const PULSE = { anim: { start: { kind: "pop", ms: 200 }, main: { kind: "pulse", 
 const BAR = (stat) => ({ on: true, stat, style: "game", w: "auto", h: "auto", showPercent: true, showValues: true, backdrop: "game" });
 const alert = (name, trigger, parts, at = { anchor: "middle-center", dx: 0, dy: -12 }) => ({ name, kind: "alert", group: "alerts", trigger, parts, place: at, fx: PULSE, repeat: { everyMs: 2000, sound: true, volume: 80 } });
 // Two stages: a warning appears once and stays still and silent; danger pops, glows red and chimes until it is over.
-const STILL = { anim: { start: PULSE.anim.start, main: { kind: "none", speed: 1, intensity: 0 }, finish: PULSE.anim.finish }, glow: { on: false, color: "#ffd84a", strength: 40 } };
+const STILL = { anim: { start: PULSE.anim.start, main: { kind: "none", speed: 1, intensity: 50 }, finish: PULSE.anim.finish }, glow: { on: false, color: "#ffd84a", strength: 40 } };
 const warn = (...a) => ({ ...alert(...a), fx: STILL, repeat: { everyMs: 0, sound: false, volume: 80 } });
 const danger = (...a) => ({ ...alert(...a), fx: { ...STILL, glow: { on: true, color: "#ff3b30", strength: 70 } }, repeat: { everyMs: 1500, sound: true, volume: 80 } });
 const panel = (name, content, parts, extra = {}) => ({ name, kind: "panel", group: "vitals", content, parts, place: { anchor: "bottom-center", dx: 0, dy: 0 }, ...extra });

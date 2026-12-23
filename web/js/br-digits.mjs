@@ -10,6 +10,8 @@ import { postJson, rec, refFromIcon } from "./br-record.mjs";
 import { HALF, NG, NH, NW, TPL, best, idAt, loadTemplates, nat, pos, seenAt, takeNative, upSince, was } from "./br-match.mjs";
 import { MATCH, PEND, SCALED, TRK, atSize, findSize, known, lastDarkAt, lastK, nccAt, perf, scan, searchTpl, set_lastDarkAt, shareAt, sweepDone } from "./br-match2.mjs";
 import { drawBuffs, pushState, renderPip } from "./br-ui.mjs";
+import { durTable, realDur } from "./br-events.mjs";
+import { isFixedLength } from "./buff-length.mjs";
 
 // ---- the countdown digits: how far a buff is, read from the icon itself ----
 // Over 1 minute the whole minutes left show small in the bottom-left box; from 59 to 5 s the seconds show big in the middle. Those
@@ -157,7 +159,7 @@ function trkStart(b, i, x, y, fresh) {
   const t = TRK[i] = { firstAt: Date.now(), fresh, w: b.tplW, shots: [], lastShot: 0, pos: { x, y } }; trkUpdate(t, x, y); return t;
 }
 export function followSure(b, i, hit, tpls) {
-  const left = tpls[hit.k].left, dur = b.liveDur || b.duration || 0, look = dur && left >= dur - 6;
+  const left = tpls[hit.k].left, dur = realDur(b), look = dur && left >= dur - 6;
   let t = TRK[i];
   if (t && t.w !== b.tplW) { delete TRK[i]; t = null; }
   if (t && look && Date.now() - t.firstAt > 15000) { delete TRK[i]; t = null; perf.recasts = (perf.recasts || 0) + 1; }   // recast early: the old cycle is not a full one
@@ -175,7 +177,7 @@ export function followOn(b, i) {
   const raw = TPL[b.name], tp = raw && b.tplW ? atSize(b.name, raw, w) : null, idOk = (!tp || (best.s >= .85 && idAt(tp[Math.min(tp.length - 1, lastK[i] || 0)], best.x, best.y, tp[0]) >= MATCH * .85)) && iconIsBuff(b, best.x, best.y, w);
   if (best.s >= .85 && idOk && !Object.entries(pos).some(([j, p]) => +j !== i && p && Math.abs(p.x - best.x) < w / 2 && Math.abs(p.y - best.y) < w / 2)) {
     trkUpdate(t, best.x, best.y); pos[i] = { x: best.x, y: best.y }; seenAt[i] = now; if (!was[i]) upSince[i] = now; was[i] = true; /** @type {any} */ (window).__lastSeen = now; endAlert(i);
-    const dur = b.liveDur || b.duration || 0, left = t.fresh && dur ? dur - (now - t.firstAt) / 1000 : t.sureAt ? t.sureLeft - (now - t.sureAt) / 1000 : null;
+    const dur = realDur(b), left = t.fresh && dur ? dur - (now - t.firstAt) / 1000 : t.sureAt ? t.sureLeft - (now - t.sureAt) / 1000 : null;
     const rd = digRead(b, best.x, best.y, w);
     if (rd) { setStatus(i, "on", (rd.secs != null ? `~${rd.secs} s` : `~${rd.mins} min`) + " · following"); return true; }
     setStatus(i, "on", (left == null ? "up" : left < 60 ? `~${Math.max(1, Math.round(left))} s` : `~${Math.floor(left / 60)} min`) + " · following");
@@ -202,9 +204,10 @@ async function finishCycle(b, i, t) {
   // a screen change: the screen went dark, or other buffs that were up vanished at the same moment (a buff alone ending is just its end)
   if (Math.abs(lastDarkAt - t.endAt) < 1500 || (t.others > 0 && (/** @type {any} */ (window).__lastSeen || 0) < t.endAt + 1500)) { perf.dropped = (perf.dropped || 0) + 1; return; }   // every buff vanished at once: a screen change, not an end
   const end = Math.max(t.endAt, ...t.shots.map((sh) => sh.at)) + 500, seen = Math.round((end - t.firstAt) / 1000);
-  let dur = b.liveDur || 0;
+  const fixed = isFixedLength(b, durTable(b));
+  let dur = fixed ? realDur(b) : b.liveDur || 0;
   if (!t.fresh && !dur) dur = b.duration || 0;   // not seen from the cast: the length known from its recording
-  if (t.fresh) { if (dur && Math.abs(seen - dur) > dur * .1) { perf.dropped = (perf.dropped || 0) + 1; return; } dur = dur || seen; b.liveDur = dur; }
+  if (t.fresh && !fixed) { if (dur && Math.abs(seen - dur) > dur * .1) { perf.dropped = (perf.dropped || 0) + 1; return; } dur = dur || seen; b.liveDur = dur; }
   if (!dur) return;   // the true length is learned from a cycle seen from its cast first
   const ses = b.liveSession ??= `${new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-")}_${(b.name || "").replace(/[^A-Za-z0-9]+/g, "-")}-live`;
   b.liveVW = SW(); save();

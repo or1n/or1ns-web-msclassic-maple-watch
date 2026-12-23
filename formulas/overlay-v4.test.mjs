@@ -148,3 +148,8 @@ test("words: the JS constants equal overlay-words.json (C# reads the JSON)", () 
   const j = read("./overlay-words.json"); assert.deepEqual(j.NOUN, NOUN); assert.deepEqual(j.AREA_LABEL, AREA_LABEL);
   assert.equal(NOUN.alert, "Alert"); assert.equal(NOUN.panel, "Panel"); assert.equal(AREA_LABEL.map, "Map watch area");
 });
+
+test("a picked loop animation always moves: no strength becomes the normal 50 %, None keeps what is stored", () => {
+  const main = (m) => normalizeV4({ elements: [{ id: "a", kind: "alert", fx: { anim: { main: m } } }] }).elements[0].fx.anim.main;
+  assert.equal(main({ kind: "pulse", intensity: 0 }).intensity, 50); assert.equal(main({ kind: "pulse", intensity: 30 }).intensity, 30); assert.equal(main({ kind: "none", intensity: 0 }).intensity, 0);
+});

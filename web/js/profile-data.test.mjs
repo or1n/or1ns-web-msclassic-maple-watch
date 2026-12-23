@@ -17,3 +17,8 @@ test("buff settings leave live readings and big learned data out, and loading ke
   const out = mergeBuffs([{ name: "Haste", hotkey: "B", px: "learned" }, { name: "Gone" }], [buffSettings(b), { name: "New" }]);
   assert.deepEqual(out, [{ name: "Haste", hotkey: "A", px: "learned", countAt: 5 }, { name: "New" }]);
 });
+test("a potion or food is an item, a skill buff is not", async () => {
+  const { isItemBuff } = await import("./overlay-values.mjs");
+  assert.equal(isItemBuff({ name: "Cider", src: "item" }), true); assert.equal(isItemBuff({ name: "Haste", src: "skill" }), false);
+  assert.equal(isItemBuff({ name: "Claw Booster", src: "manual", durKey: "assassin/claw-booster" }), false); assert.equal(isItemBuff({ name: "Potion", src: "manual", gameId: 2002000 }), true);
+});

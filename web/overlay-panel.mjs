@@ -6,7 +6,7 @@ import { layoutGrid, drawGrid, DETAIL_LABEL } from "./overlay-info.mjs";
 import { drawBuffsRow, buffsWidth } from "./overlay-buffs-row.mjs";
 export { buffsWidth };
 import { drawBar, paintOps } from "./overlay-bar.mjs";
-import { skinOf, plateOps, spineOps } from "../formulas/vitals-skins.mjs";
+import { skinOf, plateOps, spineOps, cornered } from "../formulas/vitals-skins.mjs";
 
 export const PAD = 4, SECTION_GAP = 3, MIN_SIDE_W = 96, MIN_W = 376;   // MIN_W: a panel with details or the map is never narrower (three columns fit)
 const STATS = ["hp", "mp", "exp"];
@@ -19,7 +19,7 @@ export const panelScale = (H, scale = 1) => { const s = H / 1080 * scale; return
  */
 export function layoutPanel({ w, avail = Infinity, look, stats = [], rows = [], map = false, order = "bars-first" }) {
   const inner = Math.max(0, w - 2 * PAD), n = stats.length, bh = n ? layoutBlock(look, { w: inner, k: 1, labelW: 1, valueW: 1, percentW: 1 }).h : 0;
-  const G = layoutGrid({ rows, map, w: inner, rowPad: look.rowPad, colPad: look.colPad }), stacked = n * bh + Math.max(0, n - 1) * look.gap;
+  const G = layoutGrid({ rows, map, w: inner, rowPad: look.rowPad, colPad: look.colPad, padY: look.cellPadY }), stacked = n * bh + Math.max(0, n - 1) * look.gap;
   const side = n > 1 && stacked + (G.h ? G.h + SECTION_GAP : 0) + 2 * PAD > avail && (inner - (n - 1) * 2 * look.gap) / n >= MIN_SIDE_W;
   const barsH = n ? (side ? bh : stacked) : 0, bw = side ? (inner - (n - 1) * 2 * look.gap) / n : inner;
   const parts = [{ id: "bars", h: barsH }, { id: "grid", h: G.h }]; if (order === "details-first") parts.reverse();
@@ -51,17 +51,17 @@ const screenWidth = (ctx) => (ctx.canvas?.width ?? Infinity) / (ctx.getTransform
 /** The buffs row of a panel in screen px, or null: icon size, spacing and padding from element.look (game px times u). */
 export function buffsRow(el, look, u, count) {
   if (!count) return null;
-  const s = Math.max(8, 32 * look.buffSize * u), gap = look.buffGap * u, pad = look.buffPad * u;
-  return { s, gap, pad, w: buffsWidth(count, s, gap, pad), h: s + 2 * pad };
+  const s = Math.max(8, 32 * look.buffSize * u), gap = look.buffGap * u, pad = look.buffPad * u, boxX = look.boxBuffs ? look.buffPadX * u : 0, boxY = look.boxBuffs ? look.buffPadY * u : 0;
+  return { s, gap, pad, boxX, boxY, unit: u, w: buffsWidth(count, s, gap, pad, boxX), h: s + 2 * boxY + 2 * pad };
 }
-const paintBuffs = (ctx, x, y, list, R, look) => drawBuffsRow(ctx, x, y, R.w, list, R.s, { gap: R.gap, pad: R.pad, panel: look.buffBack, plate: look.buffStyle === "plate", skin: look.gradient });
+const paintBuffs = (ctx, x, y, list, R, look) => drawBuffsRow(ctx, x, y, R.w, list, R.s, { gap: R.gap, pad: R.pad, boxX: R.boxX, boxY: R.boxY, boxes: look.boxBuffs, unit: R.unit, panel: look.buffBack, plate: look.buffStyle === "plate", corners: look.corners, frame: look.frame, outline: look.outline, skin: look.gradient });
 /** Where a row of width rw sits against a panel at left with width pw (look.buffAlign). */
 export const alignX = (align, left, pw, rw) => (align === "left" ? left : align === "right" ? left + pw - rw : left + (pw - rw) / 2);
 
 /** Draws the panel element el at its layout entry L ({ box, parts } in px). */
 export function drawVitalsPanel(ctx, el, L, H, values) {
   const P = L.parts, C = panelContent(el), look = normalizeLook(el.look), u = panelScale(H, el.scale ?? 1), boxes = [P.bar, P.text].filter(Boolean);
-  const list = C.buffs ? (values.buffs ?? []) : [], R = buffsRow(el, look, u, list.length), between = 0.01 * H, above = (el.buffsAttach ?? "above") !== "below", alone = el.buffsAttach === "alone";
+  const list = C.buffs ? (values.buffs ?? []) : [], R = buffsRow(el, look, u, list.length), between = look.buffDistance * u, above = (el.buffsAttach ?? "above") !== "below", alone = el.buffsAttach === "alone";
   let drawn = false;
   if (boxes.length && (C.stats.length || C.rows.length || C.map)) {
     const b = union(boxes), w = Math.max(b[2] / u, C.rows.length || C.map ? MIN_W : 0), A = layoutPanel({ w, avail: b[3] / u, look, stats: C.stats, rows: C.rows, map: C.map, order: el.order });
@@ -74,13 +74,13 @@ export function drawVitalsPanel(ctx, el, L, H, values) {
     ctx.save(); ctx.translate(Math.round(left), Math.round(top)); ctx.scale(u, u);
     drawBackdrop(ctx, { x: 0, y: 0, w: A.w, h: A.h }, look, 1);
     for (const q of A.blocks) drawBlock(ctx, q, look, el.parts?.bar?.style ?? "game", values);
-    if (A.grid) {
+    if (A.grid && look.boxDetails) {
       // a frame around each detail cell and the map row, and the line between columns where the skin has one
       const cells = A.grid.cells.map((c) => ({ x: A.grid.x + c.x, y: A.grid.y + c.y, w: c.w, h: c.h }));
-      for (const c of cells) paintOps(ctx, plateOps(look.gradient, { x: c.x - 1, y: c.y + 0.5, w: c.w + 2, h: c.h - 1 }, 1));
+      for (const c of cells) paintOps(ctx, cornered(plateOps(look.gradient, { x: c.x - 1, y: c.y + 0.5, w: c.w + 2, h: c.h - 1 }, 1), look.corners));
       paintOps(ctx, spineOps(look.gradient, A.grid.cells.filter((c) => c.id !== "map").map((c) => ({ x: A.grid.x + c.x, y: A.grid.y + c.y, w: c.w, h: c.h })), 1));
     }
-    if (A.grid) drawGrid(ctx, A.grid.x, A.grid.y, A.grid, (id) => ({ label: DETAIL_LABEL[id], value: values.info?.[id] }), { labels: el.info?.labels !== false, solid: look.gradient !== "off", light: skinOf(look.gradient).light, labelBox: skinOf(look.gradient).labelBox, framed: !!skinOf(look.gradient).plate });
+    if (A.grid) drawGrid(ctx, A.grid.x, A.grid.y, A.grid, (id) => ({ label: DETAIL_LABEL[id], value: values.info?.[id] }), { labels: el.info?.labels !== false, solid: look.gradient !== "off", light: skinOf(look.gradient).light, labelBox: look.boxDetails ? skinOf(look.gradient).labelBox : "", framed: look.boxDetails && !!skinOf(look.gradient).plate, padX: look.cellPadX, track: look.detailTrack });
     ctx.restore();
     drawn = true;
     if (R && !alone) paintBuffs(ctx, Math.round(Math.max(0, Math.min(W - R.w, alignX(look.buffAlign, left, w * u, R.w)))), Math.round(above ? top - between - R.h : top + height + between), list, R, look);

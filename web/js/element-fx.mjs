@@ -14,5 +14,5 @@ export function fxBasic(k) {
 }
 export function fxAdvanced(k) {
   const e = k.el(); if (!e) return nothing;
-  return html`${k.num("Opacity", "fx.opacity", 0, 1, 0.05)}${k.num("Appear time", "fx.anim.start.ms", 0, 5000, 10, "ms")}${k.num("Loop speed", "fx.anim.main.speed", 0.1, 10, 0.1, "x")}${k.num("Loop intensity", "fx.anim.main.intensity", 0, 100, 1, "%")}${k.num("Leave time", "fx.anim.finish.ms", 0, 5000, 10, "ms")}`;
+  return html`${k.num("Opacity", "fx.opacity", 0, 1, 0.05)}${k.num("Appear time", "fx.anim.start.ms", 0, 5000, 10, "ms")}${k.num("Loop speed", "fx.anim.main.speed", 0.1, 10, 0.1, "x")}${k.num("Loop intensity", "fx.anim.main.intensity", 1, 100, 1, "%")}${k.num("Leave time", "fx.anim.finish.ms", 0, 5000, 10, "ms")}`;
 }

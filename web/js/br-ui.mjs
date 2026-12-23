@@ -1,4 +1,5 @@
 // Maple Watch reader: pop-out, link, alerts and the buff list (split from buff-reader.mjs).
+import { isItemBuff } from "/hub/js/overlay-values.mjs";
 import "./br-digits.mjs";
 import { html, nothing, draw, fresh } from "/shared/js/view.mjs";
 import { itemIcon } from "/shared/js/item-icon.mjs";
@@ -80,7 +81,7 @@ export function pushState() {
     const p = preset();
     const state = {
       tab: TAB_ID, preset: p.name, sharing: !!stream, count: $("count")?.textContent || "",
-      buffs: p.buffs.map((b, i) => ({ i, name: b.name, hotkey: cfgOf(b).key, icon: b.icon && !String(b.icon).startsWith("data:") ? b.icon : "", learned: !!b.ref, duration: realDur(b), cls: statusOf[i]?.cls || "grey", status: statusOf[i]?.text || (b.ref ? "waiting" : "learn it first") })),
+      buffs: p.buffs.map((b, i) => ({ i, name: b.name, item: isItemBuff(b), hotkey: cfgOf(b).key, icon: b.icon && !String(b.icon).startsWith("data:") ? b.icon : "", learned: !!b.ref, duration: realDur(b), cls: statusOf[i]?.cls || "grey", status: statusOf[i]?.text || (b.ref ? "waiting" : "learn it first") })),
       rec: rec ? { i: rec.i, name: p.buffs[rec.i]?.name, armed: !!rec.armed, secs: rec.t0 ? Math.round((Date.now() - rec.t0) / 1000) : 0, frames: rec.frames.length, session: rec.session || "" } : null,
       review: review ? { name: p.buffs[review.i]?.name, frames: review.frames.length, kept: review.frames.filter((f) => f.keep && !f.deleted).length, session: review.session || "" } : null,
       cfg: (() => { const c = rec ? rec.cfg : cfgOf(p.buffs[0]); return { key: c.key, secs: c.secs, every: c.every, autoStop: false }; })(),
@@ -221,7 +222,7 @@ export function drawBuffs() {
   const ib = (name, label, attrs, cls = "") => html`<button type="button" class=${"ui-ib " + cls} title=${label} aria-label=${label} data-tg=${attrs.tg ?? nothing} data-i=${attrs.i ?? nothing} aria-pressed=${attrs.on == null ? nothing : String(attrs.on)} data-rec=${attrs.rec ?? nothing} data-cast=${attrs.cast ?? nothing} data-test=${attrs.test ?? nothing} data-set=${attrs.set ?? nothing} aria-expanded=${attrs.open == null ? nothing : String(attrs.open)} data-folder=${attrs.folder ?? nothing} data-del=${attrs.del ?? nothing} data-try=${attrs.try ?? nothing}>${uiIcon(name)}</button>`;
   const row = (b, i) => { const c = cfgOf(b), s1 = st(b, i), pic = b.full || b.icon, why = unusable(b), open = openSet.has(i), recording = rec?.i === i;
     const recBtn = ib(recording ? "stop" : "film", recording ? (rec.armed ? "Cancel recording" : "Stop recording") : "Record", { rec: i }, recording ? "is-live" : "");
-    const length = b.duration ? fmtDur(b.duration) : "not recorded";
+    const length = realDur(b) ? fmtDur(realDur(b)) : "not recorded";
     return html`<li class=${"ui-buffrow" + (b.off ? " is-off" : "") + (open ? " is-open" : "") + (why ? " is-unusable" : "")} title=${why || nothing}>
       <div class="ui-buffrow__top">
         <label class="sw" title="Off: not checked and no alerts"><input type="checkbox" role="switch" data-on=${i} ?checked=${!b.off} aria-label=${"Watch " + b.name}><span></span></label>

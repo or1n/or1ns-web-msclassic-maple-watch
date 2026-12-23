@@ -28,6 +28,7 @@ import { settleLayout } from "/shared/js/layout-settle.mjs";
 import { createHpMp } from "/hub/js/overlay-hpmp.mjs";
 import { mountSessions } from "/hub/js/sessions-panel.mjs";
 import { mountHotkeys, hotkeyKeys } from "/hub/js/hotkeys-panel.mjs";
+import { wheelNumbers } from "/shared/js/number-field.mjs";
 import { indexMaps, matchMap, createMapClock } from "/formulas/map-name.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -140,6 +141,7 @@ setInterval(() => {
 }, 60_000);
 
 renderRules(); renderMap();
+wheelNumbers();   // the plain number boxes (sound timings, rules, level, recording) scroll like the others
 pagePrefetch().add("maple-watch:maps", () => loadMaps());   // collapsed: read in browser idle time after the first paint
 loadMaps();
 

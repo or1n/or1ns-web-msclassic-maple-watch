@@ -32,7 +32,7 @@ export function normalizeLook(raw) {
 /** A preset as a full option set (unknown id: the game look). */
 export const presetLook = (id) => normalizeLook({ preset: id });
 
-export const LABEL_H = 13, VALUE_H = 7, GAUGE_H = 16, INSIDE_PAD = 3, INSIDE_GAP = 3;
+export const LABEL_H = 13, VALUE_H = 7, GAUGE_H = 16, INSIDE_PAD = 7, INSIDE_GAP = 3;   // INSIDE_PAD: room between a text inside the bar and the bar's end (the frame is 4 px of it)
 const ORDER = ["label", "value", "percent"];
 /**
  * Where everything of one bar block goes, in px, relative to the block's top-left. look = a normalized look, k = scale of the game's pixels,
@@ -40,23 +40,23 @@ const ORDER = ["label", "value", "percent"];
  * Returns { w, h, pad, panel, gauge:{x,y,w,h,s}, label|value|percent: {x,y,s}|null } (s = size factor of that item).
  */
 export function layoutBlock(look, { w, k, labelW = 0, valueW = 0, percentW = 0 }) {
-  const gap = look.gap * k, pad = look.frame || look.outline || look.gradient !== "off" ? 2 * k : 0, gh = GAUGE_H * k * look.barHeight;
+  const gap = look.gap * k, pad = look.frame || look.outline || look.gradient !== "off" ? 2 * k : 0, padX = pad + (look.barPadX ?? 0) * k, padY = pad + (look.barPadY ?? 0) * k, gh = GAUGE_H * k * look.barHeight;
   const raw = { label: [labelW, LABEL_H * k, look.labelSize], value: [valueW, VALUE_H * k, look.valueSize], percent: [percentW, VALUE_H * k, look.valueSize] };
   const items = ORDER.map((n) => { const [iw, ih, s] = raw[n], pos = look[`${n}Pos`]; return pos !== "hidden" && iw > 0 ? { n, pos, s, w: iw * s, h: ih * s } : null; }).filter(Boolean);
   const at = (pos) => items.filter((i) => i.pos === pos), span = (list, g) => list.reduce((a, i) => a + i.w, 0) + Math.max(0, list.length - 1) * g;
   const above = at("above"), topH = Math.max(0, ...above.map((i) => i.h)), beside = at("beside");
   const left = beside.filter((i) => i.n === "label"), right = beside.filter((i) => i.n !== "label");
-  const leftW = left.length ? span(left, gap) + gap : 0, rightW = right.length ? span(right, gap) + gap : 0, inner = Math.max(0, w - 2 * pad);
-  const gx = pad + leftW, gw = Math.max(0, inner - leftW - rightW), gy = pad + (topH ? topH + gap : 0);
-  const out = { w, h: gy + gh + pad, pad, panel: pad > 0 || look.gradient !== "off", gauge: { x: gx, y: gy, w: gw, h: gh, s: k * look.barHeight }, label: null, value: null, percent: null };
+  const leftW = left.length ? span(left, gap) + gap : 0, rightW = right.length ? span(right, gap) + gap : 0, inner = Math.max(0, w - 2 * padX);
+  const gx = padX + leftW, gw = Math.max(0, inner - leftW - rightW), gy = padY + (topH ? topH + gap : 0);
+  const out = { w, h: gy + gh + padY, pad, panel: pad > 0 || look.gradient !== "off", gauge: { x: gx, y: gy, w: gw, h: gh, s: k * look.barHeight }, label: null, value: null, percent: null };
   const mid = (h) => gy + (gh - h) / 2, put = (i, x, y) => { out[i.n] = { s: i.s, x, y }; };
   // over the gauge: the name, the value right after it (its foot 1 px above the name's, as in the game), the percent at the right end
-  let x = pad;
+  let x = padX;
   for (const i of above) {
-    const foot = pad + topH - i.h - (i.n !== "label" && above[0].n === "label" ? k : 0);
-    if (i.n === "percent") put(i, pad + inner - i.w, pad + topH - i.h); else { put(i, x, Math.max(pad, foot)); x += i.w + gap; }
+    const foot = padY + topH - i.h - (i.n !== "label" && above[0].n === "label" ? k : 0);
+    if (i.n === "percent") put(i, padX + inner - i.w, padY + topH - i.h); else { put(i, x, Math.max(padY, foot)); x += i.w + gap; }
   }
-  x = pad; for (const i of left) { put(i, x, mid(i.h)); x += i.w + gap; }
+  x = padX; for (const i of left) { put(i, x, mid(i.h)); x += i.w + gap; }
   x = gx + gw + gap; for (const i of right) { put(i, x, mid(i.h)); x += i.w + gap; }
   // on the gauge: three groups; all shrink alike when they are wider than the gauge
   const groups = ["inside-left", "inside-center", "inside-right"].map(at), used = groups.filter((g) => g.length);

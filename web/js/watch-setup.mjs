@@ -98,10 +98,9 @@ export function createSetupTab(c) {
     { label: "Place your alerts", hint: "Drag them on the preview", href: "#alerts", done: store.doc.elements.some((e) => e.kind === "alert" && e.on !== false) },
   ];
   return {
-    view() { return html`<div class="ui-cols"><div class="ui-cols__a">${setupSteps(firstRun())}${areaCard()}${c.profiles("setup")}</div>
+    view() { return html`<div class="ui-cols ui-cols--stack"><div class="ui-cols__a">${setupSteps(firstRun())}${areaCard()}${c.profiles("setup")}<div class="ui-cols__list">${list()}</div></div>
       <div class="ui-cols__main"><div class="ui-stagewrap">${host}${shareCard(deps, ui, c.redraw)}</div></div>
-      <div class="ui-cols__b">${screenCard()}</div>
-      <div class="ui-cols__under"><div class="ui-cols__list">${list()}</div><div class="ui-cols__fx">${readerCard()}</div></div></div>`; },
+      <div class="ui-cols__b">${screenCard()}<div class="ui-cols__fx">${readerCard()}</div></div></div>`; },
     after() { ensure(); editor?.refresh(); }, show() { ensure(); editor?.refresh(); }, refresh() { editor?.refresh(); }, destroy() { editor?.destroy(); },
   };
 }

@@ -36,6 +36,12 @@ test("frames follow the section they are given; the label box and the column lin
   const cells = [{ x: 0, y: 0, w: 90, h: 16 }, { x: 100, y: 0, w: 90, h: 16 }, { x: 0, y: 16, w: 90, h: 16 }];
   assert.deepEqual(spineOps("book", cells, 1)[0].slice(1, 5), [94.5, 0, 1, 32]); assert.deepEqual(spineOps("book", [cells[0]], 1), []);
 });
+test("square corners drop every radius and nothing else", async () => {
+  const { cornered } = await import("./vitals-skins.mjs");
+  const ops = plateOps("keyboard", { x: 0, y: 0, w: 50, h: 20 }, 1);
+  assert.ok(ops.some((o) => o[5] > 0)); assert.ok(cornered(ops, "square").every((o) => o[5] === 0)); assert.deepEqual(cornered(ops, "round"), ops);
+  assert.equal(normalizeLook({ corners: "square" }).corners, "square"); assert.equal(normalizeLook({ corners: "x" }).corners, "round");
+});
 test("an own mark colour and the buff alignment are kept, junk is not", () => {
   assert.equal(normalizeLook({ markColor: "#FF3B30" }).markColor, "#ff3b30"); assert.equal(normalizeLook({ markColor: "red" }).markColor, "");
   assert.equal(normalizeLook({ buffAlign: "right" }).buffAlign, "right"); assert.equal(normalizeLook({ buffAlign: "up" }).buffAlign, "center");

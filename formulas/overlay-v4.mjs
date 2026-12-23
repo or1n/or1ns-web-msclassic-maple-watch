@@ -47,7 +47,7 @@ export function normalizeFx(f) {
     opacity: num(i.opacity, 0, 1, 1),
     anim: {
       start: { kind: pick(s.kind, ANIM_START, "none"), ms: int(s.ms, 0, 5000, 200) },
-      main: { kind: pick(m.kind, ANIM_MAIN, "none"), speed: num(m.speed, 0.1, 10, 1), intensity: num(m.intensity, 0, 100, 50) },
+      main: loop(m),
       finish: { kind: pick(e.kind, ANIM_FINISH, "none"), ms: int(e.ms, 0, 5000, 200) },
     },
   };
@@ -101,6 +101,12 @@ export function normalizeElement(a, index = 0) {
     out.look = normalizeLook(i.look); // the vitals panel look (frame, outline, gradient, label / value / percent places, sizes); absent or invalid = the game look
   }
   return out;
+}
+
+/** The looping animation. One that is picked but has no strength would not move at all (None is the way to say that), so it gets the normal 50 %. */
+function loop(m) {
+  const kind = pick(m.kind, ANIM_MAIN, "none"), intensity = num(m.intensity, 0, 100, 50);
+  return { kind, speed: num(m.speed, 0.1, 10, 1), intensity: kind !== "none" && intensity <= 0 ? 50 : intensity };
 }
 
 export function normalizeGroup(g, index = 0) {

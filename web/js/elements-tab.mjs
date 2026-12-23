@@ -3,6 +3,7 @@
 //   canvas: the game picture at 1 fps behind the elements; press selects, drag moves (3 px), release keeps selection and position (canvas-select).
 //   properties: section cards with Basic and Advanced; every number is a field row with Reset; the effects have their own card and a locked-aspect preview.
 import { html, nothing } from "/shared/js/view.mjs";
+import { rowMenu } from "/shared/js/row-menu.mjs";
 import { drawSample } from "/shared/js/preview-sample.mjs";
 import { mountCanvasEditor } from "/shared/js/canvas-editor.mjs";
 import { sectionCard } from "/shared/js/section-card.mjs";
@@ -18,7 +19,7 @@ import { gaugeCard } from "/hub/js/element-gauge.mjs";
 import { partItems, movePart, isPartItem } from "/hub/js/element-drag.mjs";
 import { fxBasic, fxAdvanced } from "/hub/js/element-fx.mjs";
 import { shareCard } from "/hub/js/share-cta.mjs";
-import { showCard } from "/hub/js/panel-props.mjs";
+import { showCard, buffsToggle } from "/hub/js/panel-props.mjs";
 import { styleCard, textCard, barsCard, buffsCard } from "/hub/js/vitals-look-editor.mjs";
 
 /** @param {{ store: any, ui: any, deps: any, wide: () => boolean, pictureMs: () => number, values: (pick?: number) => any, grab: () => any, toast: Function, sections: any, redraw: () => void, buffs: () => { id: number, name: string }[], profiles?: any }} c @param {"alert" | "panel"} kind */
@@ -77,11 +78,11 @@ export function createElementsTab(c, kind) {
     const row = (e, i) => html`<li class="ui-aura" data-selected=${String(e.id === ui.sel)} data-on=${String(e.on)} @click=${() => selectEl(e.id)} @keydown=${(ev) => { if (ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); selectEl(e.id); } }}>
       <input type="checkbox" .checked=${e.on} aria-label=${"Show " + e.name} title="Show or hide" @click=${(ev) => ev.stopPropagation()} @change=${(ev) => store.mutate("Show " + noun, (d) => { d.elements.find((x) => x.id === e.id).on = ev.target.checked; })}>
       <button type="button" class="ui-aura__name ui-aura__pick" aria-pressed=${String(e.id === ui.sel)}>${e.name}</button>
-      <details class="ui-rowmenu" @click=${(ev) => ev.stopPropagation()} @keydown=${(ev) => ev.stopPropagation()}><summary class="btn btn--sm" aria-label=${"Actions for " + e.name} title="Move, copy or delete">⋯</summary><span class="row">
-        <button class="btn btn--sm" type="button" aria-label="Move up" ?disabled=${i === 0} @click=${() => store.mutate("Reorder", (d) => { moveElement(d, e.id, -1); })}>Up</button>
-        <button class="btn btn--sm" type="button" aria-label="Move down" ?disabled=${i === els.length - 1} @click=${() => store.mutate("Reorder", (d) => { moveElement(d, e.id, 1); })}>Down</button>
-        <button class="btn btn--sm" type="button" @click=${() => { let n = null; store.mutate("Copy " + noun, (d) => { n = duplicateElement(d, e.id); }); if (n) selectEl(n.id); }}>Copy</button>
-        <button class="btn btn--sm btn--danger" type="button" @click=${() => remove(e)}>Delete</button></span></details></li>`;
+      ${rowMenu({ id: e.id, label: "Actions for " + e.name, items: [
+        { text: "Up", label: "Move up", disabled: i === 0, run: () => store.mutate("Reorder", (d) => { moveElement(d, e.id, -1); }) },
+        { text: "Down", label: "Move down", disabled: i === els.length - 1, run: () => store.mutate("Reorder", (d) => { moveElement(d, e.id, 1); }) },
+        { text: "Copy", run: () => { let n = null; store.mutate("Copy " + noun, (d) => { n = duplicateElement(d, e.id); }); if (n) selectEl(n.id); } },
+        { text: "Delete", danger: true, run: () => remove(e) }] })}</li>`;
     const menu = Object.entries(TEMPLATES).filter(([, t]) => t.tab === "alerts");
     return html`<section class="ui-stack" aria-label=${noun + " list"}>
       <div class="row ui-listhead"><h2>Alerts</h2>
@@ -109,10 +110,10 @@ export function createElementsTab(c, kind) {
     const e = cur(); if (!e) return html`<p class="note" role="status">Preparing the Vitals panel...</p>`;
     const k = elementKit(store, e.id), card = cardsFor();
     return html`<div class="ui-cols ui-cols--studio">
-      <div class="ui-cols__a">${card("content", "Show", showCard(k))}${card("place", "Place", placeBasic(k))}${c.profiles("vitals")}</div>
+      <div class="ui-cols__a">${card("content", "Show on screen", showCard(k))}${card("place", "Place", placeBasic(k))}${c.profiles("vitals")}</div>
       <div class="ui-cols__main"><div class="ui-stagewrap" data-cta="bottom">${canvasHost}${shareCard(c.deps, ui, c.redraw)}</div>
         <div class="row ui-listhead">${history()}<span class="note">Drag the panel to move it.</span></div>${card("barlook", "Style", styleCard(k))}</div>
-      <div class="ui-cols__b">${card("text", "Name, value, percent", textCard(k))}${card("bars", "Bars and spacing", barsCard(k))}${e.show?.buffs && e.on ? card("buffs", "Buffs", buffsCard(k)) : nothing}</div></div>`;
+      <div class="ui-cols__b">${card("text", "Name, value, percent", textCard(k))}${card("bars", "Bars and spacing", barsCard(k))}${card("buffs", "Buffs", html`${buffsToggle(k)}${e.show?.buffs && e.on ? buffsCard(k) : nothing}`)}</div></div>`;
   }
   /** MWatch shows the HP / MP alert from the profile's gauge config: its text follows the element. */
   function syncText() {
@@ -127,13 +128,14 @@ export function createElementsTab(c, kind) {
   return {
     view() { keepSelected();
       if (single) return vitalsView();
-      const buffArea = html`<section class="ui-buffarea" aria-label="Which buffs to track"><div class="ui-buffarea__head"><h2>Which buffs to track</h2><details><summary>Add buffs</summary><div>${node("cAdd")}</div></details><details><summary>Rules</summary><div>${node("rulesHost")}</div></details></div><div>${node("cBuffs")}</div></section>`;
+      const buffArea = html`<section class="ui-buffarea" aria-label="Which buffs to track"><div class="ui-buffarea__head"><h2>Which buffs to track</h2><details><summary class="btn btn--sm">Add buffs</summary><div>${node("cAdd")}</div></details><details><summary class="btn btn--sm">Rules</summary><div>${node("rulesHost")}</div></details></div><div>${node("cBuffs")}</div></section>`;
       const pp = propsParts();
-      return html`<div class="ui-cols"><div class="ui-cols__a">${pp.a}${c.profiles("alerts")}</div>
+      // three columns that stack on their own: opening a section in one never moves another
+      return html`<div class="ui-cols ui-cols--stack">
+      <div class="ui-cols__a">${pp.a}<div class="ui-cols__list">${list()}<details class="ui-sound"><summary>Sound of the alerts</summary>${node("cSound")}</details></div></div>
       <div class="ui-cols__main"><div class="ui-stagewrap" data-cta="bottom">${canvasHost}${shareCard(c.deps, ui, c.redraw)}</div>
-        <div class="row"><label class="opt"><input type="checkbox" .checked=${play} @change=${(ev) => { play = ev.target.checked; round = null; editor?.refresh(); }}> Play the effects here</label><button class="btn btn--sm" type="button" ?disabled=${!play} @click=${() => { round = null; editor?.refresh(); }}>Replay</button></div></div>
-      <div class="ui-cols__b">${pp.b}</div>
-      <div class="ui-cols__under"><div class="ui-cols__list">${list()}<details class="ui-sound"><summary>Sound of the alerts</summary>${node("cSound")}</details></div><div class="ui-cols__fx">${pp.fx}</div></div>${buffArea}</div>`; },
+        <div class="row"><label class="opt"><input type="checkbox" .checked=${play} @change=${(ev) => { play = ev.target.checked; round = null; editor?.refresh(); }}> Play the effects here</label><button class="btn btn--sm" type="button" ?disabled=${!play} @click=${() => { round = null; editor?.refresh(); }}>Replay</button></div>${buffArea}</div>
+      <div class="ui-cols__b">${pp.b}${c.profiles("alerts")}<div class="ui-cols__fx">${pp.fx}</div></div></div>`; },
     after() { ensureEditor(); syncText(); editor?.refresh(); },
     show() { ensureEditor(); editor?.refresh(); },
     refresh() { editor?.refresh(); },

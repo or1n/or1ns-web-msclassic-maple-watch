@@ -70,7 +70,7 @@ test("row and column padding: taller rows, wider column gap", () => {
   assert.equal(G.h, 20); assert.equal(G.cells[1].x, (376 - 30) / 2 + 30);
 });
 test("buffs row: size, spacing and padding from the look; above or below a panel stays on the screen", () => {
-  const u = 1, R = buffsRow({}, presetLook("game"), u, 3);
+  const u = 1, R = buffsRow({}, { ...presetLook("game"), buffPadX: 0, buffPadY: 0 }, u, 3);
   assert.deepEqual([R.s, R.gap, R.pad], [43.2, 5, 5]); assert.equal(layoutBuffsRow(3, R.w, R.s, R.gap, R.pad).h, R.h);
   for (const buffsAttach of ["above", "below"]) {
     const r = recorder(), el = { kind: "panel", show: { hp: true, buffs: true }, buffsAttach, parts: {}, look: presetLook("game") };

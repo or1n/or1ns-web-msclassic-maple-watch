@@ -90,3 +90,22 @@ test("font names map to families; the game font is the MapleUI face", () => {
   assert.match(familyOf("system"), /Segoe UI/); assert.match(familyOf("maple-game"), /MapleUI/); assert.match(familyOf("nope"), /Segoe UI/);
 });
 void drawElement;
+
+test("each buff has its own box: padding widens the box, not the icon", async () => {
+  const { layoutBuffsRow, buffsWidth } = await import("./overlay-buffs-row.mjs");
+  const L = layoutBuffsRow(3, buffsWidth(3, 32, 4, 4, 3), 32, 4, 4, 3, 2);
+  assert.deepEqual(L.slots.map((s) => s.x), [7, 49, 91]); assert.equal(L.slots[0].y, 6); assert.equal(L.h, 44);
+});
+test("background None draws nothing behind the buffs, even with the buff background ticked", async () => {
+  const { drawBuffsRow } = await import("./overlay-buffs-row.mjs");
+  const drawn = []; const ctx = new Proxy({}, { get: (_, k) => (k === "createLinearGradient" ? () => ({ addColorStop() {} }) : (...a) => { drawn.push([k, ...a]); }), set: () => true });
+  drawBuffsRow(ctx, 0, 0, 100, [{ left: NaN }], 32, { panel: true, skin: "off" });
+  assert.equal(drawn.filter(([k]) => k === "fill" || k === "stroke" || k === "fillRect").length, 0);
+});
+
+test("the buff row's lines are one game pixel thick, like the panel's, whatever the icon size", async () => {
+  const { drawBuffsRow } = await import("./overlay-buffs-row.mjs");
+  const widths = []; const ctx = new Proxy({}, { get: (_, k) => (k === "createLinearGradient" ? () => ({ addColorStop() {} }) : () => {}), set: (_, k, v) => { if (k === "lineWidth") widths.push(v); return true; } });
+  drawBuffsRow(ctx, 0, 0, 300, [{ left: NaN }], 96, { skin: "window", unit: 0.5 });
+  assert.ok(widths.length > 0 && widths.every((w) => w === 0.5), String(widths));
+});

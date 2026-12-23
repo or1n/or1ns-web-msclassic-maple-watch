@@ -18,9 +18,10 @@ test("layout: items stay inside the block and the gauge is never negative", () =
   for (const c of V.cases) { const L = layoutBlock(c.look, c.input); assert.ok(L.gauge.w >= 0 && L.gauge.x >= 0 && L.h >= L.gauge.y + L.gauge.h, c.name); for (const n of ["label", "value", "percent"]) if (L[n]) assert.ok(L[n].x >= 0 && L[n].y >= 0, `${c.name} ${n}`); }
 });
 test("game look: label above-left, small value beside it, gauge below (34 k high); hidden items are null; top strip has no panel margin", () => {
-  const g = layoutBlock(presetLook("game"), { w: 120, k: 1, labelW: 18, valueW: 44 });
+  const bare = (id) => ({ ...presetLook(id), barPadX: 0, barPadY: 0 });
+  const g = layoutBlock(bare("game"), { w: 120, k: 1, labelW: 18, valueW: 44 });
   assert.equal(g.h, 34); assert.equal(g.label.y, 2); assert.ok(g.value.x > g.label.x && g.value.y > g.label.y && g.gauge.y === 16); assert.equal(g.percent, null);
-  const m = layoutBlock(presetLook("minimal"), { w: 100, k: 2, labelW: 18, valueW: 44, percentW: 21 });
+  const m = layoutBlock(bare("minimal"), { w: 100, k: 2, labelW: 18, valueW: 44, percentW: 21 });
   assert.equal(m.label, null); assert.equal(m.value, null); assert.ok(m.percent); assert.equal(m.pad, 0); assert.equal(m.panel, false); assert.equal(m.h, 32);
 });
 
@@ -43,6 +44,11 @@ test("items on the gauge never overlap and stay on it, at any place and width", 
     assert.ok(boxes[0][0] >= L.gauge.x - 1e-6 && boxes[2][1] <= L.gauge.x + L.gauge.w + 1e-6, `${a} ${b} ${c} ${w}`);
     for (let i = 1; i < 3; i++) assert.ok(boxes[i][0] >= boxes[i - 1][1] - 1e-6, `overlap ${a} ${b} ${c} ${w}`);
   }
+});
+test("gauge padding moves everything in from the block edges", () => {
+  const bare = { ...presetLook("game"), barPadX: 0, barPadY: 0 }, at = { w: 200, k: 2, labelW: 36, valueW: 88 };
+  const a = layoutBlock(bare, at), b = layoutBlock({ ...bare, barPadX: 5, barPadY: 3 }, at);
+  assert.equal(b.gauge.x, a.gauge.x + 10); assert.equal(b.gauge.w, a.gauge.w - 20); assert.equal(b.label.y, a.label.y + 6); assert.equal(b.h, a.h + 12);
 });
 test("name then value at inside-left", () => {
   const L = layoutBlock(normalizeLook({ labelPos: "inside-left", valuePos: "inside-left" }), { w: 376, k: 1, labelW: 18, valueW: 50 });

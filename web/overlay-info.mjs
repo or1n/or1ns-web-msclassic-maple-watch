@@ -12,8 +12,8 @@ export function columnsFor(n, w, gap = COL_GAP) {
   return cols;
 }
 /** Cells { id, x, y, w, h } of the detail rows (row by row), then the map across the full width. rowPad = extra row height, colPad = gap between columns. */
-export function layoutGrid({ rows = [], map = false, w, rowPad = 0, colPad = COL_GAP }) {
-  const cols = columnsFor(rows.length, w, colPad), cw = cols ? (w - (cols - 1) * colPad) / cols : 0, rh = ROW_H + rowPad;
+export function layoutGrid({ rows = [], map = false, w, rowPad = 0, colPad = COL_GAP, padY = 0 }) {
+  const cols = columnsFor(rows.length, w, colPad), cw = cols ? (w - (cols - 1) * colPad) / cols : 0, rh = ROW_H + rowPad + 2 * padY;
   const cells = rows.map((id, i) => ({ id, x: (i % cols) * (cw + colPad), y: Math.floor(i / cols) * rh, w: cw, h: rh }));
   const lines = cols ? Math.ceil(rows.length / cols) : 0;
   if (map) cells.push({ id: "map", x: 0, y: lines * rh, w, h: rh });
@@ -21,17 +21,18 @@ export function layoutGrid({ rows = [], map = false, w, rowPad = 0, colPad = COL
 }
 
 /** Draws grid G at (x, y). get(id) -> { label, value }; solid draws the thin row lines of the panel. */
-export function drawGrid(ctx, x, y, G, get, { labels = true, solid = true, light = false, labelBox = "", framed = false } = {}) {
+export function drawGrid(ctx, x, y, G, get, { labels = true, solid = true, light = false, labelBox = "", framed = false, padX = 0, track = 0 } = {}) {
   ctx.save(); ctx.font = `${FONT_PX}px "${GAME_FONT}", "Noto Sans KR", sans-serif`; ctx.textBaseline = "middle";
+  if (track && "letterSpacing" in ctx) ctx.letterSpacing = `${track}px`;
   for (const c of G.cells) {
     const r = get(c.id), my = y + c.y + c.h / 2, x0 = x + c.x, value = String(r.value ?? "-");
     if (solid && !framed) { ctx.fillStyle = light ? WHITE.rowLine : "#2c2e30"; ctx.fillRect(x0, y + c.y + c.h - 1, c.w, 1); }
     const put = (t, tx, align, colour, max) => { ctx.textAlign = align; ctx.fillStyle = colour === "#ffffff" ? "#000000" : light ? WHITE.shadow : "#000000"; ctx.fillText(t, tx + 1, my + 1, max); ctx.fillStyle = colour; ctx.fillText(t, tx, my, max); };
     const vw = Math.min(c.w, ctx.measureText(value).width);
-    const max = Math.max(1, c.w - vw - 8);
-    if (labels && labelBox) { ctx.fillStyle = labelBox; ctx.fillRect(x0, y + c.y + 2, Math.min(max, ctx.measureText(String(r.label)).width) + 4, c.h - 4); }
-    if (labels) put(String(r.label), x0 + 2, "left", labelBox ? "#ffffff" : light ? WHITE.label : "#e6e6e6", max);
-    put(value, x0 + c.w - 2, "right", light ? WHITE.value : "#ffd23c", c.w - 4);
+    const max = Math.max(1, c.w - vw - 8 - 2 * padX), lx = x0 + 2 + padX;
+    if (labels && labelBox) { ctx.fillStyle = labelBox; ctx.fillRect(lx - 2, my - 6, Math.min(max, ctx.measureText(String(r.label)).width) + 4, 12); }
+    if (labels) put(String(r.label), lx, "left", labelBox ? "#ffffff" : light ? WHITE.label : "#e6e6e6", max);
+    put(value, x0 + c.w - 2 - padX, "right", light ? WHITE.value : "#ffd23c", c.w - 4 - 2 * padX);
   }
   ctx.restore();
 }

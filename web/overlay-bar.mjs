@@ -3,7 +3,7 @@
 //   maple the shared Maple UI look (shared/design maple tokens: dark groove, tan line) with a flat fill
 //   plain a simple gauge.  MWatch/Services/Aura/AuraRender.cs (Bar) follows the same steps.
 import { drawPixels, drawSprite, fillSnapped } from "./overlay-pixel.mjs";
-import { OP_STYLES, barOps, skinOf, decoOps } from "../formulas/vitals-skins.mjs";
+import { OP_STYLES, barOps } from "../formulas/vitals-skins.mjs";
 
 const GAUGE = "/data/sprites/hud/gauge/", KINDS = ["hp", "mp", "exp"];
 const FILL = { hp: "#e2483f", mp: "#3f7fe2", exp: "#e2c13f" };
@@ -34,15 +34,6 @@ export function vertical(ctx, r, stops) {
   if (!g) return stops[0];
   stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); return g;
 }
-/** The solid panel behind the buffs row in a background skin (fully opaque: the game's panel.png itself is see-through), light rim, one dark outline. */
-export function drawPanel(ctx, r, k, gradient = "panel") {
-  const id = gradient === "top" || gradient === "off" ? "panel" : gradient, skin = skinOf(id);
-  ctx.save();
-  ctx.fillStyle = vertical(ctx, r, skin.stops); ctx.beginPath(); ctx.roundRect(r.x + k, r.y + k, r.w - 2 * k, r.h - 2 * k, 4 * k); ctx.fill();
-  paintOps(ctx, decoOps(id, r, k));
-  ctx.lineWidth = k; ctx.strokeStyle = skin.rim ?? "#c0c4c8"; ctx.beginPath(); ctx.roundRect(r.x + k * 1.5, r.y + k * 1.5, r.w - 3 * k, r.h - 3 * k, 4 * k); ctx.stroke();
-  ctx.strokeStyle = skin.outline; ctx.beginPath(); ctx.roundRect(r.x + k / 2, r.y + k / 2, r.w - k, r.h - k, 5 * k); ctx.stroke(); ctx.restore();
-}
 const TINT = new Map(), INKED = new Map();
 /** The HP / MP / EXP word picture repainted in one colour (cached): the game's letters are white, unreadable on the white background. */
 export function inkLabel(stat, color) {
@@ -60,10 +51,10 @@ function tinted(color) {
   return TINT.get(color) || FONT.img;
 }
 /** Text in the game's bitmap font, left aligned at x, glyph pixels scaled by the whole number k. Returns the width drawn. */
-export function drawNums(ctx, text, x, y, k, color = "#b4dc3c") {
+export function drawNums(ctx, text, x, y, k, color = "#b4dc3c", track = 0) {
   const src = tinted(color); let x0 = x;
-  for (const c of text) { const g = FONT.by.get(c); if (!g) continue; drawPixels(ctx, src, g.atlasX, 0, g.w, g.h, x0, y + (g.oy || 0) * k, g.w * k, g.h * k); x0 += g.w * k; }
-  return x0 - x;
+  for (const c of text) { const g = FONT.by.get(c); if (!g) continue; drawPixels(ctx, src, g.atlasX, 0, g.w, g.h, x0, y + (g.oy || 0) * k, g.w * k, g.h * k); x0 += (g.w + track) * k; }
+  return x0 > x ? x0 - x - track * k : 0;
 }
 /** Game bar metrics for a layout box of height h: k = whole-number sprite scale, pad = the panel margin kept INSIDE the box (2 sprite px), so the panel never leaves the box or the screen. The content is 34 k tall: pad, 13 k label row, 1 k gap, 16 k gauge, pad. Same maths as AuraRender.GameBar. */
 export const gameBarMetrics = (h) => { const k = Math.max(1, Math.round(h / 34)); return { k, pad: 2 * k }; };
@@ -94,11 +85,21 @@ export function drawGauge(ctx, gx, y, gw, s, stat, f, stripes = "soft", markColo
   ctx.imageSmoothingEnabled = pv;
 }
 /** Width in px of text in the bitmap font at scale k. */
-export function numsWidth(text, k) { let w = 0; for (const c of text) w += (FONT?.by.get(c)?.w || 0) * k; return w; }
+export function numsWidth(text, k, track = 0) { let w = 0, n = 0; for (const c of text) { const g = FONT?.by.get(c); if (!g) continue; w += g.w * k; n++; } return n ? w + (n - 1) * track * k : 0; }
 /** A value text: the plain number before the first "[" white, the bracket part green (as the game's EXP line); returns the width drawn. */
-export function drawValue(ctx, text, x, y, k, headColor = "#ffffff", color = undefined) {
-  const cut = text.indexOf("["), head = cut > 0 ? text.slice(0, cut) : ""; let w = head ? drawNums(ctx, head, x, y, k, headColor) + 2 * k : 0;
-  return w + drawNums(ctx, cut > 0 ? text.slice(cut) : text, x + w, y, k, color);
+export function drawValue(ctx, text, x, y, k, headColor = "#ffffff", color = undefined, track = 0) {
+  const cut = text.indexOf("["), head = cut > 0 ? text.slice(0, cut) : ""; let w = head ? drawNums(ctx, head, x, y, k, headColor, track) + (2 + track) * k : 0;
+  return w + drawNums(ctx, cut > 0 ? text.slice(cut) : text, x + w, y, k, color, track);
+}
+// where the word pictures are cut between their letters (columns of the game's own 13 px high pictures)
+export const LABEL_CUTS = { hp: [9], mp: [11], exp: [8, 16] };
+/** Extra width of a word picture with letter spacing, in picture pixels. */
+export const labelSpacing = (stat, track) => (LABEL_CUTS[stat]?.length ?? 0) * track;
+/** The word picture at (x, y), scale s, its letters track picture pixels further apart. */
+export function drawLabel(ctx, pic, stat, x, y, s, track = 0) {
+  const w = pic.naturalWidth || pic.width, h = pic.naturalHeight || pic.height, cuts = track ? LABEL_CUTS[stat] ?? [] : [];
+  // neighbouring slices share the dark edge column between two letters, so each letter keeps its whole outline
+  [0, ...cuts].forEach((from, i) => { const to = i < cuts.length ? cuts[i] + 1 : w; drawPixels(ctx, pic, from, 0, to - from, h, x + (from + i * track) * s, y, (to - from) * s, h * s); });
 }
 /** The HP / MP / EXP word picture, or null. */
 export const labelImage = (stat) => (ready(LABEL[stat]) ? LABEL[stat] : null);

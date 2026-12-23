@@ -6,6 +6,8 @@ import { NG, NH, NW, TPL, best, nat, was } from "./br-match.mjs";
 import { lastDarkAt, lumaBase, tctx } from "./br-match2.mjs";
 import { setStatus, statusOf } from "./br-digits.mjs";
 import { drawBuffs } from "./br-ui.mjs";
+import { durTable } from "./br-events.mjs";
+import { isFixedLength } from "./buff-length.mjs";
 
 // ---- what a buff icon looks like over its whole life ----
 // A buff icon changes while it runs: the minutes left are drawn small in its bottom-right corner, in the last minute the seconds are drawn
@@ -270,7 +272,7 @@ function finishRecording(b, fr, start, posAt, step = 1000) {
   saveLib();
   // looks to recognise it by: one every 15 s, and every second of the last minute
   b.looks = fr.filter((f) => (end - f.t) / 1000 <= 62 || Math.round((f.t - rec.start) / 1000) % 15 === 0).map((f) => pack(f.p));
-  b.base = pack(base); b.duration = Math.round(total); b.pos = rec.pos;
+  b.base = pack(base); if (!isFixedLength(b, durTable(b))) b.duration = Math.round(total); b.pos = rec.pos;   // a short recording never shortens a known buff
   banner(`${b.name}: saved ${b.duration} s, ${b.looks.length} looks; digit library ${Object.keys(LIB.min).length} minute and ${Object.keys(LIB.sec).length} second glyphs`);
   save(); drawBuffs();
 }

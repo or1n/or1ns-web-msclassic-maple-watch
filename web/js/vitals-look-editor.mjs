@@ -3,9 +3,11 @@
 import { html } from "/shared/js/view.mjs";
 import { fieldRow } from "/shared/js/field-row.mjs";
 import { segmented, segIcon } from "/shared/js/segmented.mjs";
+import { groupHead } from "/shared/js/number-field.mjs";
 import { swatchField } from "/shared/js/swatch-field.mjs";
 import { LOOK, normalizeLook, presetLook } from "/formulas/vitals-look.mjs";
 import { BAR_STYLES } from "/formulas/overlay-v3.mjs";
+import { skinOf } from "/formulas/vitals-skins.mjs";
 
 const D = () => LOOK.defaults;
 const range = (key, lo, hi) => /** @type {any} */ (LOOK.ranges)[key] ?? [lo, hi];
@@ -40,13 +42,13 @@ const PLACE = {
 const icons = (map) => Object.entries(map).map(([value, [title, r]]) => ({ value, title, icon: segIcon(/** @type {any} */ (r)) }));
 
 /** @param {ReturnType<typeof import("./element-kit.mjs").elementKit>} k */
-function tools(k) {
+export function tools(k) {
   const e = k.el(), look = normalizeLook(e.look);
   const set = (patch) => k.edit("look " + Object.keys(patch)[0], (x) => { x.look = { ...normalizeLook(x.look), ...patch, preset: "custom" }; });
   const num = (label, key, lo, hi, unit) => { const [min, max] = range(key, lo, hi); return fieldRow({ label, value: Math.round((look[key] ?? D()[key] ?? lo) * 10) / 10, def: D()[key], min, max, step: 0.1, unit, id: `look-${e.id}-${key}`, onChange: (v) => set({ [key]: v }) }); };
   const seg = (label, key, options, caption = false) => segmented({ label, value: look[key], options, caption, onChange: (v) => set({ [key]: v }) });
   const chk = (label, key) => html`<label class="opt"><input type="checkbox" .checked=${!!look[key]} @change=${(ev) => set({ [key]: ev.target.checked })}> ${label}</label>`;
-  return { e, look, num, seg, chk };
+  return { e, look, set, num, seg, chk };
 }
 /** Preset, bar style, 10 % marks, background and frame. */
 export function styleCard(k) {
@@ -55,25 +57,32 @@ export function styleCard(k) {
     <div class="row">${segmented({ label: "Bar style", value: t.e.parts.bar?.style ?? "game", options: BAR_STYLES.map((s) => ({ value: s, title: BAR[s]?.[0] ?? s, icon: segIcon(BAR[s]?.[1] ?? []) })), onChange: (v) => k.setAt("parts.bar.style", v) })}
       ${t.seg("10 % marks", "stripes", icons(STRIPE))}</div>
     ${swatchField({ label: "10 % mark colour", value: t.look.markColor, swatches: MARKS, onChange: (v) => k.edit("look markColor", (x) => { x.look = { ...normalizeLook(x.look), markColor: v, preset: "custom" }; }) })}
-    <div class="row">${t.seg("Background", "gradient", LOOK.enums.gradient.map((g) => ({ value: g, title: `Background: ${BACK[g] ?? g}`, text: BACK[g] ?? g })))}${t.chk("Frame", "frame")}${t.chk("Outline", "outline")}</div>`;
+    ${t.seg("Background", "gradient", LOOK.enums.gradient.map((g) => ({ value: g, title: `Background: ${BACK[g] ?? g}`, text: BACK[g] ?? g })))}
+    <div class="ui-segfield"><span class="ui-segfield__label">Boxes around</span><div class="ui-fieldgrid ui-fieldgrid--3">${t.chk("Vitals", "boxVitals")}${t.chk("Details", "boxDetails")}${t.chk("Buffs", "boxBuffs")}</div>${skinOf(t.look.gradient).plate ? "" : html`<span class="ui-segfield__caption">This background has no boxes. Inventory, Stat window or Key config have them.</span>`}</div>
+    ${t.seg("Corners", "corners", [{ value: "round", title: "Rounded corners on the panel and every box", text: "Rounded" }, { value: "square", title: "Square corners on the panel and every box", text: "Square" }])}
+    <div class="ui-fieldgrid ui-fieldgrid--3">${t.chk("Frame", "frame")}${t.chk("Outline", "outline")}</div>`;
 }
 /** Where the name, the value and the percent sit, and how big they are. */
 export function textCard(k) {
   const t = tools(k);
   return html`${t.seg("Name (HP / MP / EXP)", "labelPos", icons(PLACE), true)}${t.seg("Value (current / max)", "valuePos", icons(PLACE), true)}${t.seg("Percent", "percentPos", icons(PLACE), true)}
-    <div class="ui-fieldgrid">${t.num("Name size", "labelSize", 0.5, 3, "x")}${t.num("Value and percent size", "valueSize", 0.5, 3, "x")}</div>`;
+    <div class="ui-fieldgrid ui-fieldgrid--3">${t.num("Name size", "labelSize", 0.5, 3, "x")}${t.num("Value size", "valueSize", 0.5, 3, "x")}</div>
+    <span class="ui-segfield__label">Letter spacing (px)</span>
+    <div class="ui-fieldgrid ui-fieldgrid--4">${t.num("Name", "labelTrack", -1, 12)}${t.num("Value", "valueTrack", -1, 12)}${t.num("Percent", "percentTrack", -1, 12)}${t.num("Details", "detailTrack", -1, 12)}</div>`;
 }
 /** Sizes of the panel itself. */
 export function barsCard(k) {
   const t = tools(k), w = t.e.parts.bar?.w;
-  return html`<div class="ui-fieldgrid">${fieldRow({ label: "Panel width", value: typeof w === "number" ? Math.round(w * 10) / 10 : 20, def: 20, min: 5, max: 100, step: 0.1, unit: "% screen", id: `e-${t.e.id}-bar-w`, onChange: (v) => k.setAt("parts.bar.w", v) })}
-    ${t.num("Bar height", "barHeight", 0.5, 3, "x")}${t.num("Gap", "gap", 0, 8, "px")}${t.e.show?.details || t.e.show?.map ? html`${t.num("Row padding", "rowPad", 0, 12, "px")}${t.num("Column padding", "colPad", 0, 40, "px")}` : ""}</div>`;
+  return html`<div class="ui-fieldgrid ui-fieldgrid--3">${fieldRow({ label: "Panel width", value: typeof w === "number" ? Math.round(w * 10) / 10 : 20, def: 20, min: 5, max: 100, step: 0.1, unit: "%", id: `e-${t.e.id}-bar-w`, onChange: (v) => k.setAt("parts.bar.w", v) })}
+    ${t.num("Bar height", "barHeight", 0.5, 3, "x")}${t.num("Gap", "gap", 0, 8, "px")}${t.e.show?.details || t.e.show?.map ? html`${t.num("Row pad", "rowPad", 0, 12, "px")}${t.num("Column pad", "colPad", 0, 40, "px")}` : ""}</div>`;
 }
 /** The buffs row. */
 export function buffsCard(k) {
   const t = tools(k);
-  return html`<div class="row">${segmented({ label: "Buffs row", value: t.e.buffsAttach, options: [{ value: "above", title: "Buffs above the panel", text: "Above" }, { value: "below", title: "Buffs below the panel", text: "Below" }], onChange: (v) => k.setAt("buffsAttach", v) })}
+  return html`<div class="ui-fieldgrid ui-fieldgrid--3 ui-fieldgrid--top">${segmented({ label: "Buffs row", value: t.e.buffsAttach, options: [{ value: "above", title: "Buffs above the panel", text: "Above" }, { value: "below", title: "Buffs below the panel", text: "Below" }], onChange: (v) => k.setAt("buffsAttach", v) })}
       ${t.seg("Lined up", "buffAlign", [{ value: "left", title: "Buffs start at the panel's left edge", text: "Left" }, { value: "center", title: "Buffs centred on the panel", text: "Middle" }, { value: "right", title: "Buffs end at the panel's right edge", text: "Right" }])}
-      ${t.seg("Icon style", "buffStyle", [{ value: "plate", title: "The game's buff slot with its shadow behind each icon", text: "With shadow" }, { value: "icon", title: "The icon only", text: "Icon only" }])}${t.chk("Background", "buffBack")}</div>
-    <div class="ui-fieldgrid">${t.num("Icon size", "buffSize", 0.5, 3, "x")}${t.num("Spacing", "buffGap", 0, 24, "px")}${t.num("Padding", "buffPad", 0, 24, "px")}</div>`;
+      ${t.seg("Icon style", "buffStyle", [{ value: "plate", title: "The game's buff slot with its shadow behind each icon", text: "Shadow" }, { value: "icon", title: "The icon only", text: "Plain" }])}</div>
+    ${t.chk("Background behind the buffs", "buffBack")}
+    ${t.look.boxBuffs ? groupHead({ title: "Each buff", label: "Padding", min: 0, max: 40, step: 0.1, fields: [["X", "buffPadX"], ["Y", "buffPadY"]].map(([name, key]) => ({ name, value: Math.round(t.look[key] * 10) / 10, onChange: (v) => t.set({ [key]: v }) })) }) : ""}
+    <div class="ui-fieldgrid ui-fieldgrid--3">${t.num("Icon size", "buffSize", 0.5, 3, "x")}${t.num("Spacing", "buffGap", 0, 24, "px")}${t.num("Edge", "buffPad", 0, 24, "px")}${t.num("From panel", "buffDistance", 0, 200, "px")}</div>`;
 }

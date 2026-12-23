@@ -54,7 +54,6 @@ export function partsAdvanced(k) {
 export function placeBasic(k, { merged = false } = {}) {
   const e = k.el(); if (!e) return nothing;
   return html`${merged ? html`<p class="note">This element is in a merged group: the group has one place for all. Switch the group to Individual to place this one alone.</p>` : html`
-    <div class="row"><span>Anchor</span>${anchorGrid({ value: anchorFromStored(e.place.anchor), label: "Anchor of this element", onChange: (a) => k.setAt("place.anchor", anchorToStored(a)) })}</div>
-    ${k.num("Across", "place.dx", -100, 100, 0.1, "%")}${k.num("Down", "place.dy", -100, 100, 0.1, "%")}`}
-    ${k.num("Scale", "scale", 0.1, 10, 0.1, "x")}`;
+    <div class="ui-center">${anchorGrid({ value: anchorFromStored(e.place.anchor), label: "Which part of the screen it sits against", onChange: (a) => k.setAt("place.anchor", anchorToStored(a)) })}</div>`}
+    <div class="ui-fieldgrid ui-fieldgrid--3">${merged ? nothing : html`${k.num("Across", "place.dx", -100, 100, 0.1, "%")}${k.num("Down", "place.dy", -100, 100, 0.1, "%")}`}${k.num("Scale", "scale", 0.1, 10, 0.1, "x")}</div>`;
 }
