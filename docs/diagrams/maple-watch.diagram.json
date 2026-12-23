@@ -1,7 +1,7 @@
 {
-  "title": "Maple Watch: one capture, one hub, MWatch overlays",
-  "subtitle": "The page reads the shared game window once (areas at the chosen parse rate, 1 to 10 a second, default 5); MWatch only draws and sends keys",
-  "alt": "The game window is shared to the Maple Watch page once. Area readers for HP, MP, EXP, buffs and the map run at the chosen parse rate (1 to 10 a second, default 5) and feed the hub's shared detector and sessions. The hub streams alerts, pause state and settings over SSE to MWatch, which draws the overlay and sends keys.",
+  "title": "Maple Watch: one capture, one hub, two ways out",
+  "subtitle": "The page reads the shared game window once. With MWatch running, the overlay and sounds come from MWatch; without it they stay in the browser",
+  "alt": "The game window is shared to the Maple Watch page once. Area readers for HP, MP, EXP, buffs and the map feed the hub's shared detector and sessions. The hub keeps the overlay and sends alerts over SSE to MWatch, which draws over the game and plays sounds. When MWatch is not running, the page plays sounds and shows a pop-out window itself.",
   "columns": [
     {
       "title": "Game",
@@ -39,11 +39,21 @@
             "1 picture per second",
             "to align the areas"
           ]
+        },
+        {
+          "id": "solo",
+          "title": "Browser only",
+          "role": "output",
+          "row": 0,
+          "lines": [
+            "without MWatch: sounds",
+            "and a stay-on-top window"
+          ]
         }
       ]
     },
     {
-      "title": "Readers (1 to 10 a second)",
+      "title": "Readers (10 to 20 a second)",
       "nodes": [
         {
           "id": "areas",
@@ -92,12 +102,12 @@
         },
         {
           "id": "set",
-          "title": "Alert settings",
+          "title": "Overlay and settings",
           "role": "store",
           "row": 2,
           "lines": [
-            "buff, HP, MP alerts",
-            "icon, key, layout"
+            "alerts and Vitals panel",
+            "one document, saved profiles"
           ]
         }
       ]
@@ -112,7 +122,7 @@
           "row": 1,
           "lines": [
             "tray, hotkeys: reset, pause",
-            "sends the start key"
+            "plays the sounds"
           ]
         },
         {
@@ -121,8 +131,8 @@
           "role": "output",
           "row": 0,
           "lines": [
-            "alerts with icon and key",
-            "PAUSED badge, click-through"
+            "alerts and Vitals panel",
+            "drawn over the game"
           ]
         }
       ]
@@ -172,14 +182,19 @@
     {
       "from": "mw",
       "to": "ovl"
+    },
+    {
+      "from": "cap",
+      "to": "solo",
+      "style": "optional"
     }
   ],
   "notes": {
     "title": "Rules",
     "lines": [
       "Screen capture only: nothing is injected and no game memory is read.",
-      "Areas are read at the parse rate (1 to 10 a second, set in the Vitals tab, cost shown) off the main thread; only the preview is 1 fps.",
-      "MWatch quick reset (Ctrl+Shift+R) and pause (Ctrl+Shift+P) call the hub session routes."
+      "Reading runs off the main thread; only the preview picture is slow. The game's own potion and skill times come from the hub.",
+      "One overlay document on the hub drives both the page preview and MWatch."
     ]
   }
 }
