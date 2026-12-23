@@ -26,5 +26,5 @@ export const effectiveFps = (setting, governorFps) => clampFps(setting) || Math.
 export const periodMs = (fps) => Math.round(1000 / (clampFps(fps) || FPS_MIN));
 
 /** The map name changes rarely and its read is dearer: up to 4 a second, fewer when the governor sheds work (level 1: 2, level 2: 1). */
-export const MAP_MAX_FPS = 4;
-export const mapFps = (fps, shed = 0) => Math.min([4, 2, 1][Math.max(0, Math.min(2, shed | 0))], Math.max(1, clampFps(fps) || FPS_MIN));
+export const MAP_MAX_FPS = 1;   // the map name changes only when you move
+export const mapFps = (fps, shed = 0) => Math.min([MAP_MAX_FPS, MAP_MAX_FPS, MAP_MAX_FPS][Math.max(0, Math.min(2, shed | 0))], Math.max(1, clampFps(fps) || FPS_MIN));

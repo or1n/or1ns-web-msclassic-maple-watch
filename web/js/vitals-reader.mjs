@@ -26,7 +26,7 @@ S.areas = loadAreas();
 globalThis.__vitals = S;
 const tracker = createTracker({ windowMs: S.windowMs }); tracker.restore(saved.tracker);
 const cap = createCapture();
-let fonts = null, worker = null, busy = false, id = 0, lastScan = 0, lastGrab = null, lastFrame = -1, lastRead = 0, lastPost = 0, lastDraw = 0;
+let fonts = null, worker = null, busy = false, id = 0, lastScan = 0, lastGrab = null, lastFrame = -1, lastReadAt = 0, lastPost = 0, lastDraw = 0;
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ tracker: tracker.snapshot() })); } catch { /* storage full: the session just is not kept */ } };
 
 // ---- reading
@@ -96,10 +96,10 @@ function step() {
   // found: read only the boxes, on every new picture (and once a second when the picture stands still)
   const searching = !S.boxes || (missingKeys(S.boxes).length > 0 && now - lastScan >= RESCAN_MS);
   if (!searching && lastGrab) {
-    if (cap.frames === lastFrame && now - lastRead < 1000) return;
+    if (cap.frames === lastFrame && now - lastReadAt < 1000) return;
     const fullH = lastGrab.y0 + lastGrab.h, rect = cropOf(S.boxes, S.boxY0, lastGrab.w, fullH), part = rect && cap.grabRect(rect, S.width);
     if (!part) return;
-    lastFrame = cap.frames; lastRead = now; busy = true; id++;
+    lastFrame = cap.frames; lastReadAt = now; busy = true; id++;
     worker.postMessage({ type: "read", id, rgba: part.rgba, w: part.w, h: part.h, boxes: moveBoxes(S.boxes, S.boxY0, rect) }, [part.rgba]);
     return;
   }

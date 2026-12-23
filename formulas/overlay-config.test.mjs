@@ -77,7 +77,7 @@ test("parse rate cost and fit", () => {
   assert.deepEqual(fitFps(10, 20), { fps: 10, lowered: false });
   assert.deepEqual(fitFps(20, 100), { fps: 10, lowered: true });
   assert.equal(fitFps(20, 5000).fps, 10); assert.equal(effectiveFps(0, 16), 16); assert.equal(effectiveFps(25, 12), 25); assert.equal(effectiveFps(3, 0), 10);
-  assert.equal(periodMs(10), 100); assert.equal(periodMs(20), 50); assert.equal(periodMs(0), 100); assert.equal(mapFps(20), 4); assert.equal(mapFps(20, 1), 2); assert.equal(mapFps(10, 2), 1);
+  assert.equal(periodMs(10), 100); assert.equal(periodMs(20), 50); assert.equal(periodMs(0), 100); assert.equal(mapFps(20), 1); assert.equal(mapFps(20, 1), 1); assert.equal(mapFps(10, 2), 1);
 });
 
 test("text size is always percent of screen height 0.5 to 30; an old pixel value above 30 is divided by 10.8 once", () => {
