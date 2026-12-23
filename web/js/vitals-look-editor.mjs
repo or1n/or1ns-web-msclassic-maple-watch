@@ -1,5 +1,5 @@
 // The look cards of the Vitals panel (docs/OVERLAY-LOOK.md): style, text places and sizes, bars and spacing, buffs. Choices are clicked through
-// (shared/js/segmented.mjs), numbers step by 0.01. A preset writes every field; editing any field makes the preset "custom".
+// (shared/js/segmented.mjs), numbers step by 0.1. A preset writes every field; editing any field makes the preset "custom".
 import { html } from "/shared/js/view.mjs";
 import { fieldRow } from "/shared/js/field-row.mjs";
 import { segmented, segIcon } from "/shared/js/segmented.mjs";
@@ -43,7 +43,7 @@ const icons = (map) => Object.entries(map).map(([value, [title, r]]) => ({ value
 function tools(k) {
   const e = k.el(), look = normalizeLook(e.look);
   const set = (patch) => k.edit("look " + Object.keys(patch)[0], (x) => { x.look = { ...normalizeLook(x.look), ...patch, preset: "custom" }; });
-  const num = (label, key, lo, hi, unit) => { const [min, max] = range(key, lo, hi); return fieldRow({ label, value: look[key] ?? D()[key] ?? lo, def: D()[key], min, max, step: 0.01, unit, id: `look-${e.id}-${key}`, onChange: (v) => set({ [key]: v }) }); };
+  const num = (label, key, lo, hi, unit) => { const [min, max] = range(key, lo, hi); return fieldRow({ label, value: Math.round((look[key] ?? D()[key] ?? lo) * 10) / 10, def: D()[key], min, max, step: 0.1, unit, id: `look-${e.id}-${key}`, onChange: (v) => set({ [key]: v }) }); };
   const seg = (label, key, options, caption = false) => segmented({ label, value: look[key], options, caption, onChange: (v) => set({ [key]: v }) });
   const chk = (label, key) => html`<label class="opt"><input type="checkbox" .checked=${!!look[key]} @change=${(ev) => set({ [key]: ev.target.checked })}> ${label}</label>`;
   return { e, look, num, seg, chk };
@@ -54,7 +54,7 @@ export function styleCard(k) {
   return html`${segmented({ label: "Preset", value: t.look.preset, options: LOOK.enums.preset.filter((p) => p !== "custom").map((p) => ({ value: p, title: `${PRESET[p] ?? p} preset: writes every look setting`, text: PRESET[p] ?? p })), onChange: (p) => k.edit("look preset", (x) => { x.look = presetLook(p); }) })}
     <div class="row">${segmented({ label: "Bar style", value: t.e.parts.bar?.style ?? "game", options: BAR_STYLES.map((s) => ({ value: s, title: BAR[s]?.[0] ?? s, icon: segIcon(BAR[s]?.[1] ?? []) })), onChange: (v) => k.setAt("parts.bar.style", v) })}
       ${t.seg("10 % marks", "stripes", icons(STRIPE))}</div>
-    ${swatchField({ label: "EXP 10 % mark colour", value: t.look.markColor, swatches: MARKS, onChange: (v) => k.edit("look markColor", (x) => { x.look = { ...normalizeLook(x.look), markColor: v, preset: "custom" }; }) })}
+    ${swatchField({ label: "10 % mark colour", value: t.look.markColor, swatches: MARKS, onChange: (v) => k.edit("look markColor", (x) => { x.look = { ...normalizeLook(x.look), markColor: v, preset: "custom" }; }) })}
     <div class="row">${t.seg("Background", "gradient", LOOK.enums.gradient.map((g) => ({ value: g, title: `Background: ${BACK[g] ?? g}`, text: BACK[g] ?? g })))}${t.chk("Frame", "frame")}${t.chk("Outline", "outline")}</div>`;
 }
 /** Where the name, the value and the percent sit, and how big they are. */
@@ -66,7 +66,7 @@ export function textCard(k) {
 /** Sizes of the panel itself. */
 export function barsCard(k) {
   const t = tools(k), w = t.e.parts.bar?.w;
-  return html`<div class="ui-fieldgrid">${fieldRow({ label: "Panel width", value: typeof w === "number" ? w : 20, def: 20, min: 5, max: 100, step: 0.01, unit: "% screen", id: `e-${t.e.id}-bar-w`, onChange: (v) => k.setAt("parts.bar.w", v) })}
+  return html`<div class="ui-fieldgrid">${fieldRow({ label: "Panel width", value: typeof w === "number" ? Math.round(w * 10) / 10 : 20, def: 20, min: 5, max: 100, step: 0.1, unit: "% screen", id: `e-${t.e.id}-bar-w`, onChange: (v) => k.setAt("parts.bar.w", v) })}
     ${t.num("Bar height", "barHeight", 0.5, 3, "x")}${t.num("Gap", "gap", 0, 8, "px")}${t.e.show?.details || t.e.show?.map ? html`${t.num("Row padding", "rowPad", 0, 12, "px")}${t.num("Column padding", "colPad", 0, 40, "px")}` : ""}</div>`;
 }
 /** The buffs row. */

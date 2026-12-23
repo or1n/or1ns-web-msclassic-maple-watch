@@ -21,14 +21,16 @@ export function layoutGrid({ rows = [], map = false, w, rowPad = 0, colPad = COL
 }
 
 /** Draws grid G at (x, y). get(id) -> { label, value }; solid draws the thin row lines of the panel. */
-export function drawGrid(ctx, x, y, G, get, { labels = true, solid = true, light = false } = {}) {
+export function drawGrid(ctx, x, y, G, get, { labels = true, solid = true, light = false, labelBox = "", framed = false } = {}) {
   ctx.save(); ctx.font = `${FONT_PX}px "${GAME_FONT}", "Noto Sans KR", sans-serif`; ctx.textBaseline = "middle";
   for (const c of G.cells) {
     const r = get(c.id), my = y + c.y + c.h / 2, x0 = x + c.x, value = String(r.value ?? "-");
-    if (solid) { ctx.fillStyle = light ? WHITE.rowLine : "#2c2e30"; ctx.fillRect(x0, y + c.y + c.h - 1, c.w, 1); }
-    const put = (t, tx, align, colour, max) => { ctx.textAlign = align; ctx.fillStyle = light ? WHITE.shadow : "#000000"; ctx.fillText(t, tx + 1, my + 1, max); ctx.fillStyle = colour; ctx.fillText(t, tx, my, max); };
+    if (solid && !framed) { ctx.fillStyle = light ? WHITE.rowLine : "#2c2e30"; ctx.fillRect(x0, y + c.y + c.h - 1, c.w, 1); }
+    const put = (t, tx, align, colour, max) => { ctx.textAlign = align; ctx.fillStyle = colour === "#ffffff" ? "#000000" : light ? WHITE.shadow : "#000000"; ctx.fillText(t, tx + 1, my + 1, max); ctx.fillStyle = colour; ctx.fillText(t, tx, my, max); };
     const vw = Math.min(c.w, ctx.measureText(value).width);
-    if (labels) put(String(r.label), x0 + 2, "left", light ? WHITE.label : "#e6e6e6", Math.max(1, c.w - vw - 8));
+    const max = Math.max(1, c.w - vw - 8);
+    if (labels && labelBox) { ctx.fillStyle = labelBox; ctx.fillRect(x0, y + c.y + 2, Math.min(max, ctx.measureText(String(r.label)).width) + 4, c.h - 4); }
+    if (labels) put(String(r.label), x0 + 2, "left", labelBox ? "#ffffff" : light ? WHITE.label : "#e6e6e6", max);
     put(value, x0 + c.w - 2, "right", light ? WHITE.value : "#ffd23c", c.w - 4);
   }
   ctx.restore();

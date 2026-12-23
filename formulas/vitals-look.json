@@ -42,7 +42,7 @@
     "buffPad": "Buff padding",
     "buffStyle": "Buff icons",
     "buffBack": "Buff background",
-    "markColor": "EXP 10 % mark colour",
+    "markColor": "10 % mark colour",
     "buffAlign": "Buffs line up"
   },
   "presets": {

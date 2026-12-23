@@ -2,7 +2,8 @@
 // frames, book pages, notice bars, party and boss gauges, glossy buttons. Pure, no I/O. MWatch Core/VitalsSkins.cs has the same tables and
 // maths, checked against vitals-skin-vectors.json on both sides. Colours of a bar op are 0xAARRGGBB numbers.
 
-/** stops = top to bottom; rim null = the grey gradient rim of the game's status bar; light = needs dark ink; pattern (in ink), top and foot strips are decoOps. */
+/** stops = top to bottom; rim null = the grey gradient rim of the game's status bar; light = needs dark ink; studs (in ink), top and foot strips are decoOps; plate = the frame drawn behind each
+ * section (a gauge block, a detail cell, the map row); labelBox = the colour behind each name; spine = the line between detail columns. */
 export const SKINS = {
   panel: { stops: ["#53585c", "#383c3f", "#232628"], rim: null, outline: "#14161a", light: false },
   top: { stops: ["#000000", "#2a2d30", "#46494d"], rim: null, outline: "#14161a", light: false },
@@ -14,20 +15,20 @@ export const SKINS = {
   lime: { stops: ["#6f9620", "#557812", "#3f5a0b"], rim: "#e3f58a", outline: "#263805", light: false },
   rose: { stops: ["#b84e76", "#93365a", "#6c2441"], rim: "#ffc9da", outline: "#3a0f20", light: false },
   dusk: { stops: ["#2a1830", "#170d1c", "#0a0610"], rim: "#b478d0", outline: "#000000", light: false },
-  inventory: { stops: ["#f7f8fa","#eef0f3","#e6e9ee"], rim: "#ffffff", outline: "#5b7799", light: true, pattern: "slots", ink: "#dedbd1", foot: "#9db0c8" },
-  equip: { stops: ["#fbfcfe","#f0f3f8","#e6ebf2"], rim: "#ffffff", outline: "#5b7799", light: true, pattern: "grid", ink: "#d3e0ee", top: "#b0282e", foot: "#9db0c8" },
-  stats: { stops: ["#ffffff","#f7f7f4","#eeeee8"], rim: "#ffffff", outline: "#5b7799", light: true, pattern: "rows", ink: "#e4e2d8", foot: "#9db0c8" },
-  options: { stops: ["#fbfbfc","#f1f2f4","#e7e9ee"], rim: "#ffffff", outline: "#6b7f9e", light: true, top: "#cc4f84", foot: "#9db0c8" },
-  keyboard: { stops: ["#1c1c1e","#121214","#0a0a0b"], rim: "#8a8a8a", outline: "#000000", light: false, pattern: "keys", ink: "#2c2c30" },
+  inventory: { stops: ["#f7f8fa","#eef0f3","#e6e9ee"], rim: "#ffffff", outline: "#5b7799", light: true, plate: { edge: "#c9c5b8", fill: "#e4e1d8", hi: "#d2cec2", lo: "#f4f2ec", r: 3 }, foot: "#9db0c8" },
+  equip: { stops: ["#fbfcfe","#f0f3f8","#e6ebf2"], rim: "#ffffff", outline: "#5b7799", light: true, plate: { edge: "#a9c0da", fill: "#ffffff", hi: "#ffffff", lo: "#d3e0ee", r: 3 }, top: "#b0282e", foot: "#9db0c8" },
+  stats: { stops: ["#ffffff","#f7f7f4","#eeeee8"], rim: "#ffffff", outline: "#5b7799", light: true, plate: { edge: "#d3d0c4", fill: "#e4e2d8", hi: "#eeece4", lo: "#d3d0c4", r: 2 }, labelBox: "#4f7fb5", foot: "#9db0c8" },
+  options: { stops: ["#fbfbfc","#f1f2f4","#e7e9ee"], rim: "#ffffff", outline: "#6b7f9e", light: true, plate: { edge: "#d6d3c8", fill: "#e6e4da", hi: "#f0eee6", lo: "#d6d3c8", r: 2 }, labelBox: "#cc4f84", top: "#cc4f84", foot: "#9db0c8" },
+  keyboard: { stops: ["#1c1c1e","#121214","#0a0a0b"], rim: "#8a8a8a", outline: "#000000", light: false, plate: { edge: "#000000", fill: "#3a3a40", hi: "#62626a", lo: "#202024", r: 4 } },
   shop: { stops: ["#1f4680","#1a3a6b","#132c54"], rim: "#cfd8e8", outline: "#0a1730", light: false, top: "#e0b53c", foot: "#e0b53c" },
   notice: { stops: ["#4f93c4","#3f82b4","#346f9c"], rim: "#ffffff", outline: "#23516f", light: false, foot: "#d8dde2" },
   special: { stops: ["#9b76d2","#8a64c4","#7450ac"], rim: "#d9ccf2", outline: "#3f2a68", light: false },
-  beauty: { stops: ["#f7e3cc","#f3dcc4","#ecd0b4"], rim: "#fff1e2", outline: "#c9763a", light: true, pattern: "slots", ink: "#ead0b4" },
+  beauty: { stops: ["#f7e3cc","#f3dcc4","#ecd0b4"], rim: "#fff1e2", outline: "#c9763a", light: true, plate: { edge: "#d9a877", fill: "#f9ead9", hi: "#ffffff", lo: "#e8cbac", r: 4 } },
   scroll: { stops: ["#f6dfa8","#edc983","#e0b25f"], rim: "#a86a25", outline: "#5a3312", light: true, pattern: "studs", ink: "#1b3fa8" },
-  book: { stops: ["#fdf8e8","#f7efd8","#ecdfbd"], rim: "#c79a4a", outline: "#5a3312", light: true, pattern: "spine", ink: "#d8c599" },
+  book: { stops: ["#fdf8e8","#f7efd8","#ecdfbd"], rim: "#c79a4a", outline: "#5a3312", light: true, plate: { edge: "#e2d2a4", fill: "#fffdf2", hi: "#fffdf2", lo: "#e6d5a8", r: 1 }, spine: "#c2a86a" },
   sticky: { stops: ["#fff3a8","#ffe98a","#f7da62"], rim: "#c98a1e", outline: "#6e4a0c", light: true },
   tooltip: { stops: ["#e2e2e4","#d3d3d6","#c6c6ca"], rim: "#ffffff", outline: "#77777d", light: true },
-  wooden: { stops: ["#c98a45","#a86a2e","#874f1c"], rim: "#f0c27e", outline: "#3d2008", light: false, pattern: "planks", ink: "#7a4517" },
+  wooden: { stops: ["#c98a45","#a86a2e","#874f1c"], rim: "#f0c27e", outline: "#3d2008", light: false, plate: { edge: "#3d2008", fill: "#9a5e28", hi: "#d99a55", lo: "#6e3e12", r: 2 } },
 };
 /** The skin of a background choice; "off" and unknown values use the dark panel. */
 export const skinOf = (gradient) => SKINS[gradient] ?? SKINS.panel;
@@ -38,16 +39,33 @@ export function decoOps(gradient, r, k) {
   const skin = SKINS[gradient], out = []; if (!skin || gradient === "off") return out;
   const x0 = r.x + 2 * k, y0 = r.y + 2 * k, x1 = r.x + r.w - 2 * k, y1 = r.y + r.h - 2 * k;
   const add = (colour, x, y, w, h, rad = 0) => { const cw = Math.min(w, x1 - x), ch = Math.min(h, y1 - y); if (cw > 0 && ch > 0) out.push([colour, x, y, cw, ch, rad]); };
-  const ink = skin.ink ? argb(skin.ink) : 0;
-  if (skin.pattern === "slots") for (let y = y0 + k; y < y1; y += 17 * k) for (let x = x0 + k; x < x1; x += 17 * k) add(ink, x, y, 15 * k, 15 * k, 2 * k);
-  else if (skin.pattern === "keys") for (let y = y0 + k, n = 0; y < y1; y += 14 * k, n++) for (let x = x0 + k + (n % 2) * 6 * k; x < x1; x += 14 * k) add(ink, x, y, 12 * k, 12 * k, 2 * k);
-  else if (skin.pattern === "grid") { for (let x = x0 + 16 * k; x < x1; x += 16 * k) add(ink, x, y0, k, y1 - y0); for (let y = y0 + 16 * k; y < y1; y += 16 * k) add(ink, x0, y, x1 - x0, k); }
-  else if (skin.pattern === "rows") for (let y = y0 + 9 * k; y < y1; y += 18 * k) add(ink, x0, y, x1 - x0, 9 * k);
-  else if (skin.pattern === "planks") for (let y = y0 + 11 * k, n = 0; y < y1; y += 12 * k, n++) { add(ink, x0, y, x1 - x0, k); for (let x = x0 + ((n % 2) * 40 + 30) * k; x < x1; x += 80 * k) add(ink, x, y - 11 * k, k, 11 * k); }
-  else if (skin.pattern === "studs") { for (const x of [x0 + k, x1 - 5 * k]) for (const y of [y0 + k, y1 - 5 * k]) add(ink, x, y, 4 * k, 4 * k, 2 * k); }
-  else if (skin.pattern === "spine") { const mid = Math.round((x0 + x1) / 2); add(argb(skin.ink, 96), mid - 4 * k, y0, 8 * k, y1 - y0); add(ink, mid - k, y0, 2 * k, y1 - y0); }
+  if (skin.pattern === "studs") for (const x of [x0 + k, x1 - 5 * k]) for (const y of [y0 + k, y1 - 5 * k]) add(argb(skin.ink), x, y, 4 * k, 4 * k, 2 * k);
   if (skin.top) add(argb(skin.top), x0, y0, x1 - x0, 2 * k);
   if (skin.foot) add(argb(skin.foot), x0, y1 - 3 * k, x1 - x0, 3 * k);
+  return out;
+}
+
+/** The frame behind one section, following its rect (so it moves and grows with the layout); [] for skins without one. */
+export function plateOps(gradient, r, k) {
+  const p = SKINS[gradient]?.plate, out = []; if (!p || gradient === "off" || !(r.w > 4 * k && r.h > 3 * k)) return out;
+  out.push([argb(p.edge), r.x, r.y, r.w, r.h, p.r * k], [argb(p.fill), r.x + k, r.y + k, r.w - 2 * k, r.h - 2 * k, Math.max(0, p.r - 1) * k]);
+  out.push([argb(p.hi), r.x + 2 * k, r.y + k, r.w - 4 * k, k, 0], [argb(p.lo), r.x + 2 * k, r.y + r.h - 2 * k, r.w - 4 * k, k, 0]);
+  return out;
+}
+/** The box behind a name (stat and option windows): r = the name picture's rect. */
+export function labelOps(gradient, r, k) {
+  const c = SKINS[gradient]?.labelBox;
+  return c && gradient !== "off" ? [[argb(c), r.x - 2 * k, r.y, r.w + 4 * k, r.h, 2 * k]] : [];
+}
+/** One line in each gap between detail columns (an open book); cells = [{x, y, w, h}]. */
+export function spineOps(gradient, cells, k) {
+  const c = SKINS[gradient]?.spine, out = []; if (!c) return out;
+  const cols = [...new Set(cells.map((q) => q.x))].sort((a, b) => a - b);
+  for (let i = 1; i < cols.length; i++) {
+    const left = cells.filter((q) => q.x === cols[i - 1]), mid = (left[0].x + left[0].w + cols[i]) / 2;
+    const y0 = Math.min(...left.map((q) => q.y)), y1 = Math.max(...left.map((q) => q.y + q.h));
+    out.push([argb(c), mid - k / 2, y0, k, y1 - y0, 0]);
+  }
   return out;
 }
 

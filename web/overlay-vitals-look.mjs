@@ -3,7 +3,7 @@
 import { normalizeLook, layoutBlock } from "../formulas/vitals-look.mjs";
 import { drawSprite } from "./overlay-pixel.mjs";
 import { drawGauge, drawBar, drawStripes, drawNums, drawValue, numsWidth, labelImage, gameReady, vertical, inkLabel, paintOps, WHITE } from "./overlay-bar.mjs";
-import { skinOf, decoOps } from "../formulas/vitals-skins.mjs";
+import { skinOf, decoOps, plateOps, labelOps } from "../formulas/vitals-skins.mjs";
 
 const EDGE = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 /**
@@ -28,15 +28,18 @@ export function drawVitalsBar(ctx, b, stat, f, rawLook, texts = {}, { backdrop =
   const look = normalizeLook(rawLook), lb = labelImage(stat), value = texts.value || "", percent = texts.percent || "", w = (k) => ({ w: b.w, k, labelW: lb.naturalWidth * k, valueW: numsWidth(value, k), percentW: numsWidth(percent, k) });
   const h1 = layoutBlock(look, w(1)).h, k = Math.max(1, Math.round(b.h / h1)), L = layoutBlock(look, w(k)), ox = b.x, oy = b.y + (b.h - L.h) / 2, pv = ctx.imageSmoothingEnabled;
   if (L.panel && backdrop) drawBackdrop(ctx, { x: ox, y: oy, w: L.w, h: L.h }, look, k);
+  paintOps(ctx, plateOps(look.gradient, { x: ox, y: oy, w: L.w, h: L.h }, k));   // the section's own frame, wherever the layout puts it
   const gx = ox + L.gauge.x, gy = oy + L.gauge.y;   // the gauge first: label, value and percent may sit inside it
-  const s0 = L.gauge.s, marks = stat === "exp" ? look.markColor : "";
+  const s0 = L.gauge.s, marks = look.markColor;
   if (barStyle === "game") drawGauge(ctx, gx, gy, L.gauge.w, s0, stat, f, look.stripes, marks);
   else {
     drawBar(ctx, { x: gx, y: gy, w: L.gauge.w, h: L.gauge.h }, stat, barStyle, f, k);
     const inner = Math.max(0, L.gauge.w - 2 * s0); drawStripes(ctx, gx, gy, inner, s0, inner * f, look.stripes, marks);
   }
   ctx.imageSmoothingEnabled = false;
-  const light = skinOf(look.gradient).light, on = (pos) => pos.startsWith("inside"), word = light && !on(look.labelPos) ? inkLabel(stat, WHITE.label) || lb : lb;
+  const boxed = !!skinOf(look.gradient).labelBox;
+  if (L.label) paintOps(ctx, labelOps(look.gradient, { x: ox + L.label.x, y: oy + L.label.y, w: lb.naturalWidth * k * L.label.s, h: lb.naturalHeight * k * L.label.s }, k));
+  const light = skinOf(look.gradient).light, on = (pos) => pos.startsWith("inside"), word = light && !boxed && !on(look.labelPos) ? inkLabel(stat, WHITE.label) || lb : lb;
   if (L.label) drawSprite(ctx, word, ox + L.label.x, oy + L.label.y, lb.naturalWidth * k * L.label.s, lb.naturalHeight * k * L.label.s);
   // text on the gauge gets a one-pixel dark edge in the game's letters: the empty part of the game's gauge is light grey
   const put = (at, pos, paint) => {

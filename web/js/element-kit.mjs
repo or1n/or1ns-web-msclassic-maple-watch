@@ -21,7 +21,7 @@ export function elementKit(store, id) {
     /** number with a reset: `path` is where it lives on the element ("place.dx", "parts.text.size", "fx.glow.strength") */
     num(label, path, min, max, step = 1, unit = "", opts = {}) {
       const e = el(), d = at(fresh(e?.kind), path), v = at(e, path);
-      return fieldRow({ label, value: typeof v === "number" ? v : (d ?? 0), def: opts.def ?? d, min, max, step, unit, id: `e-${id}-${slug(path)}`, slider: opts.slider ?? false, onChange: (n) => setAt(path, n) });
+      return fieldRow({ label, value: typeof v === "number" ? Math.round(v * 10) / 10 : (d ?? 0), def: opts.def ?? d, min, max, step, unit, id: `e-${id}-${slug(path)}`, slider: opts.slider ?? false, onChange: (n) => setAt(path, n) });
     },
     sel: (label, path, options) => html`<label class="field">${label}<select class="select" @change=${(ev) => setAt(path, ev.target.value)}>${options.map(([v, n]) => html`<option value=${v} ?selected=${v === at(el(), path)}>${n ?? v}</option>`)}</select></label>`,
     chk: (label, path, hint = "") => html`<label class="opt" title=${hint}><input type="checkbox" .checked=${!!at(el(), path)} @change=${(ev) => setAt(path, ev.target.checked)}> ${label}</label>`,

@@ -5,8 +5,8 @@ import { drawBackdrop, drawVitalsBar } from "./overlay-vitals-look.mjs";
 import { layoutGrid, drawGrid, DETAIL_LABEL } from "./overlay-info.mjs";
 import { drawBuffsRow, buffsWidth } from "./overlay-buffs-row.mjs";
 export { buffsWidth };
-import { drawBar } from "./overlay-bar.mjs";
-import { skinOf } from "../formulas/vitals-skins.mjs";
+import { drawBar, paintOps } from "./overlay-bar.mjs";
+import { skinOf, plateOps, spineOps } from "../formulas/vitals-skins.mjs";
 
 export const PAD = 4, SECTION_GAP = 3, MIN_SIDE_W = 96, MIN_W = 376;   // MIN_W: a panel with details or the map is never narrower (three columns fit)
 const STATS = ["hp", "mp", "exp"];
@@ -74,7 +74,13 @@ export function drawVitalsPanel(ctx, el, L, H, values) {
     ctx.save(); ctx.translate(Math.round(left), Math.round(top)); ctx.scale(u, u);
     drawBackdrop(ctx, { x: 0, y: 0, w: A.w, h: A.h }, look, 1);
     for (const q of A.blocks) drawBlock(ctx, q, look, el.parts?.bar?.style ?? "game", values);
-    if (A.grid) drawGrid(ctx, A.grid.x, A.grid.y, A.grid, (id) => ({ label: DETAIL_LABEL[id], value: values.info?.[id] }), { labels: el.info?.labels !== false, solid: look.gradient !== "off", light: skinOf(look.gradient).light });
+    if (A.grid) {
+      // a frame around each detail cell and the map row, and the line between columns where the skin has one
+      const cells = A.grid.cells.map((c) => ({ x: A.grid.x + c.x, y: A.grid.y + c.y, w: c.w, h: c.h }));
+      for (const c of cells) paintOps(ctx, plateOps(look.gradient, { x: c.x - 1, y: c.y + 0.5, w: c.w + 2, h: c.h - 1 }, 1));
+      paintOps(ctx, spineOps(look.gradient, A.grid.cells.filter((c) => c.id !== "map").map((c) => ({ x: A.grid.x + c.x, y: A.grid.y + c.y, w: c.w, h: c.h })), 1));
+    }
+    if (A.grid) drawGrid(ctx, A.grid.x, A.grid.y, A.grid, (id) => ({ label: DETAIL_LABEL[id], value: values.info?.[id] }), { labels: el.info?.labels !== false, solid: look.gradient !== "off", light: skinOf(look.gradient).light, labelBox: skinOf(look.gradient).labelBox, framed: !!skinOf(look.gradient).plate });
     ctx.restore();
     drawn = true;
     if (R && !alone) paintBuffs(ctx, Math.round(Math.max(0, Math.min(W - R.w, alignX(look.buffAlign, left, w * u, R.w)))), Math.round(above ? top - between - R.h : top + height + between), list, R, look);

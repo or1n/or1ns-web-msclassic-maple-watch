@@ -58,7 +58,7 @@ const canvasOf = (w, h) => (typeof OffscreenCanvas === "function" ? new Offscree
 function withOutline(ctx, box, o, unit, paint) {
   // the margin also holds text wider than the layout's estimate; the layer has the canvas's own pixel density
   const w = Math.max(1, o.width * unit), pad = Math.ceil(w) + 2 + Math.ceil(Math.max(box[2], box[3]) * 0.3), W = Math.ceil(box[2]) + 2 * pad, H = Math.ceil(box[3]) + 2 * pad, ox = box[0] - pad, oy = box[1] - pad;
-  const d = Math.max(1, Math.min(4, ctx.getTransform?.()?.a || 1)), layer = canvasOf(Math.ceil(W * d), Math.ceil(H * d));
+  const d = Math.max(1, Math.min(ctx.getTransform?.()?.a || 1, 4096 / Math.max(W, H))), layer = canvasOf(Math.ceil(W * d), Math.ceil(H * d));
   if (!layer) return paint(ctx);
   const lc = layer.getContext("2d"); lc.scale(d, d); lc.translate(-ox, -oy); paint(lc); lc.setTransform(1, 0, 0, 1, 0, 0);
   const tint = canvasOf(layer.width, layer.height), tc = tint.getContext("2d"); tc.drawImage(layer, 0, 0); tc.globalCompositeOperation = "source-in"; tc.fillStyle = o.color; tc.fillRect(0, 0, layer.width, layer.height);

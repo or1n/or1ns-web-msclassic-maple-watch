@@ -18,7 +18,7 @@ const toggle = (k, name, label) => html`<label class="opt"><input type="checkbox
 /** One section per part (icon, text, key), one open at a time: shown, size, place, nudge across, nudge down. */
 export function partsBasic(k) {
   const e = k.el(); if (!e || e.kind === "panel") return nothing; const p = e.parts;
-  const size = (n) => (n === "icon" ? k.num("Icon size (% screen)", "parts.icon.size", 0.5, 50, 0.01) : n === "text" ? k.num("Text size (% screen)", "parts.text.size", 0.5, 30, 0.01) : keySize(k));
+  const size = (n) => (n === "icon" ? k.num("Icon size (% screen)", "parts.icon.size", 0.5, 50, 0.1) : n === "text" ? k.num("Text size (% screen)", "parts.text.size", 0.5, 30, 0.1) : keySize(k));
   const body = (n) => (n === "icon" ? html`${size(n)}<p class="note">Drag it on the preview, or use Place below.</p>`
     : html`${size(n)}${placeGrid(k, n)}${nudge(k, n, "x")}${nudge(k, n, "y")}${n === "text" ? k.txt("Text (use {buff} {key})", "parts.text.str", 80) : nothing}`);
   return html`<div class="ui-lookparts">${PARTS.map(([n, label]) => html`<details class="ui-lookpart" name="look-part" ?data-off=${!p[n]?.on}>
@@ -30,7 +30,7 @@ function keySize(k) {
   const key = k.el().parts.key, text = key.match || key.size === "auto";
   const mode = (v) => k.edit("key size", (x) => keepPlace(x, () => { x.parts.key.match = false; x.parts.key.size = v === "text" ? "auto" : typeof x.parts.key.size === "number" ? x.parts.key.size : 45; }));
   return html`${segmented({ label: "Key size", showLabel: false, value: text ? "text" : "icon", options: [{ value: "text", title: "The key is as high as the text line", text: "Text" }, { value: "icon", title: "The key is a percent of the icon", text: "% icon" }], onChange: mode })}
-    ${text ? nothing : k.num("Key size", "parts.key.size", 5, 300, 0.01, "% icon")}`;
+    ${text ? nothing : k.num("Key size", "parts.key.size", 5, 300, 0.1, "% icon")}`;
 }
 /* The shared 3x3 grid names the side places as anchors. */
 const GRID = { above: "top-center", below: "bottom-center", left: "middle-left", right: "middle-right", centre: "center" };
@@ -56,5 +56,5 @@ export function placeBasic(k, { merged = false } = {}) {
   return html`${merged ? html`<p class="note">This element is in a merged group: the group has one place for all. Switch the group to Individual to place this one alone.</p>` : html`
     <div class="row"><span>Anchor</span>${anchorGrid({ value: anchorFromStored(e.place.anchor), label: "Anchor of this element", onChange: (a) => k.setAt("place.anchor", anchorToStored(a)) })}</div>
     ${k.num("Across", "place.dx", -100, 100, 0.1, "%")}${k.num("Down", "place.dy", -100, 100, 0.1, "%")}`}
-    ${k.num("Scale", "scale", 0.1, 10, 0.01, "x")}`;
+    ${k.num("Scale", "scale", 0.1, 10, 0.1, "x")}`;
 }
