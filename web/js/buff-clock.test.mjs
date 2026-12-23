@@ -30,3 +30,11 @@ test("when the minute number steps down the time is known to the second", () => 
   c = clockStep(c, { mins: 2 }, 220, 10000); c = clockStep(c, { mins: 1 }, 220, 30000);
   assert.equal(Math.round(clockLeft(c, 30000)), 119);
 });
+
+test("a late clock is put right the moment the seconds step down", () => {
+  let c = clockStep(null, { secs: 30 }, 100, 800);          // first seen 800 ms after the game showed 30
+  c = clockStep(c, { secs: 30 }, 100, 900);
+  c = clockStep(c, { secs: 29 }, 100, 1100);                // the game changed to 29 just now
+  assert.equal(Math.ceil(clockLeft(c, 1100)), 29);
+  assert.ok(Math.abs(clockLeft(c, 1100) - 28.9) < 0.01);
+});

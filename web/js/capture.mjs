@@ -11,6 +11,7 @@ export function createCapture() {
   let stream = null, frame = null, frames = 0, frameAt = 0, useProc = false, onEnd = null;
   const cv = document.createElement("canvas"), cx = cv.getContext("2d", { willReadFrequently: true });
   const fullCv = document.createElement("canvas"), fullCx = fullCv.getContext("2d");
+  const part = document.createElement("canvas"), px = part.getContext("2d", { willReadFrequently: true });
 
   async function pump(track) {
     const reader = new (/** @type {any} */ (globalThis).MediaStreamTrackProcessor)({ track }).readable.getReader();
@@ -52,6 +53,15 @@ export function createCapture() {
       try { cx.drawImage(source(), 0, sy, vw, vh - sy, 0, 0, fw, h); } catch { return null; }
       const d = cx.getImageData(0, 0, fw, h);
       return { rgba: d.data.buffer, w: fw, h, vw, vh, y0: fh - h };
+    },
+    /** Only the rectangle rect of the window shrunk to width: { rgba, w, h } (its own small canvas, so the status bar preview stays). */
+    grabRect(rect, width = GAME_WIDTH) {
+      const { w: vw } = size(); if (!stream || !vw) return null;
+      const rs = Math.min(1, width / vw);
+      if (part.width !== rect.w || part.height !== rect.h) { part.width = rect.w; part.height = rect.h; }
+      px.imageSmoothingEnabled = true; px.imageSmoothingQuality = "high";
+      try { px.drawImage(source(), rect.x / rs, rect.y / rs, rect.w / rs, rect.h / rs, 0, 0, rect.w, rect.h); } catch { return null; }
+      return { rgba: px.getImageData(0, 0, rect.w, rect.h).data.buffer, w: rect.w, h: rect.h };
     },
     /** The newest frame at the window's own resolution, for previews that are zoomed: { source, w, h } or null. */
     raw() { const { w, h } = size(); return stream && w ? { source: source(), w, h } : null; },

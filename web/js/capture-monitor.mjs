@@ -2,14 +2,14 @@
 // then publishes it through parse-rate-store.mjs, which every reader already follows. Measures: frames the share delivered, ms to
 // process one read, event-loop lag, CPU pressure, tab visibility and battery saver.
 import { createRateMeter, createLagProbe, observePressure, batterySaver } from "/shared/js/capture-pipeline.mjs";
-import { decide, initialState, summarize, statusLine, hiddenWarning, FLOOR_FPS } from "/shared/js/perf-governor.mjs";
+import { decide, initialState, summarize, statusLine, hiddenWarning, FLOOR_FPS, CEIL_FPS } from "/shared/js/perf-governor.mjs";
 import { clampFps } from "/formulas/overlay-config.mjs";
 import { effectiveFps } from "/formulas/parse-rate.mjs";
 import { setFps, setShed } from "/hub/js/parse-rate-store.mjs";
 
 /** @param {{ frames: () => number, readMs: () => number | null }} src frames: running count of delivered frames; readMs: ms one read takes */
 export function startCaptureMonitor({ frames, readMs }) {
-  let setting = 0, st = initialState(FLOOR_FPS), last = frames(), pressure = /** @type {string | null} */ (null), saver = false, dropped = 0;
+  let setting = 0, st = initialState(CEIL_FPS), last = frames(), pressure = /** @type {string | null} */ (null), saver = false, dropped = 0;
   const meter = createRateMeter(2000), lag = createLagProbe(100), procs = /** @type {number[]} */ ([]);
   let info = { capFps: NaN, readFps: FLOOR_FPS, procMs: NaN, dropped: 0, pressure, reason: "starting", warn: "", log: /** @type {string[]} */ ([]) };
   const stopP = observePressure((s) => { pressure = s; });

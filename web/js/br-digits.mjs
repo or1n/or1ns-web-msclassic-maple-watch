@@ -57,10 +57,11 @@ function digBest(libs, kind, g, w) {
   return { v: +r[0][0], s: r[0][1], gap: r[0][1] - (r[1]?.[1] ?? 0) };
 }
 // the time an icon at (x, y) shows: { secs } or { mins }, with how sure; null when the digits are not clear
-const DIGC = {};   // the last read per buff: read at most twice a second
+const DIGC = {};   // the last read per buff: shared by the callers of one look
 export function digRead(b, x, y, w) {
   const c = DIGC[b.name], now = performance.now();
-  if (c && now - c.at < 500 && c.x === x && c.y === y) return c.r;
+  // every look reads the digits (up to 20 a second); the clock is set from the moment the number changes
+  if (c && now - c.at < 40 && c.x === x && c.y === y) return c.r;
   const r = digRead0(b, x, y, w); DIGC[b.name] = { at: now, x, y, r }; return r;
 }
 // Is the icon at this spot really this buff? Checked against the game's own pictures (frame, picture, shade), once a second per buff, with the

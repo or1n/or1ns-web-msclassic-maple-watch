@@ -3,6 +3,7 @@
 
 const KEEP = 2;          // seconds a reading may differ from the clock and still fit
 const HOLD_MS = 2500;    // how long a differing reading must agree with itself before it replaces the clock
+const SEEN_MS = 100;     // how long after the game changes its number the change is usually seen
 export const GRACE_MS = 1500, LAST_SECONDS = 15;
 
 const range = (r) => (r?.secs != null ? [r.secs, r.secs] : r?.mins != null ? [r.mins * 60, r.mins * 60 + 59] : null);
@@ -11,11 +12,13 @@ export const clockLeft = (clock, now) => (clock?.endAt ? Math.max(0, (clock.endA
 
 /** One look. reading = { secs } | { mins } | null; duration = the buff's full length (a longer reading is impossible). Returns the new clock. */
 export function clockStep(clock, reading, duration, now) {
-  const c = clock ?? { endAt: 0, pend: null }, r = range(reading), before = c.mins ?? null, mins = reading?.mins ?? null;
+  const c = clock ?? { endAt: 0, pend: null }, r = range(reading), before = c.mins ?? null, mins = reading?.mins ?? null, was = c.secs ?? null, secs = reading?.secs ?? null;
+  // the seconds just stepped down by one and agree with the clock: that is the exact moment, so the clock is set from it
+  if (secs != null && was === secs + 1 && c.endAt && Math.abs((c.endAt - now) / 1000 - secs) <= KEEP) return { endAt: now + secs * 1000 - SEEN_MS, pend: null, secs };
   // the minute number just stepped down: exactly that many minutes and 59 s are left
   if (mins != null && before === mins + 1) return { endAt: now + (mins * 60 + 59) * 1000, pend: null, mins };
   const out = step(c, r, reading, duration, now);
-  return mins != null ? { ...out, mins } : out;
+  return mins != null ? { ...out, mins } : secs != null ? { ...out, secs } : out;
 }
 function step(c, r, reading, duration, now) {
   if (!r || (duration && r[0] > duration + KEEP)) return c;
