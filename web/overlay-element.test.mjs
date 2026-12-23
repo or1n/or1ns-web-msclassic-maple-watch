@@ -145,3 +145,8 @@ test("the space between vitals and details is a setting, and may be negative", a
   assert.equal(at(10).grid.y - at(0).grid.y, 10);
   assert.equal(at(-2).grid.y - at(0).grid.y, -2);
 });
+
+test("an item sits in the slot at its own size, on whole game pixels", async () => {
+  const { itemRect } = await import("./overlay-buffs-row.mjs");
+  assert.deepEqual(itemRect(25, 25), { x: 3, y: 3, w: 25, h: 25 });
+});

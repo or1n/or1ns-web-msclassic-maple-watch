@@ -19,7 +19,8 @@ export function gaugeValues(hpmp) {
 export function createValues(deps) {
   const imgs = new Map();
   const img = (src) => { if (!src) return null; let i = imgs.get(src); if (!i) { i = new Image(); i.crossOrigin = "anonymous"; i.src = src; imgs.set(src, i); } return i; };
-  const srcOf = (b) => (b?.icon ? "/api/icon?src=" + encodeURIComponent(b.icon) : b?.full || "");
+  // an item sits in the game's slot as its plain 1x picture (no shadow baked in); skills use their icon
+  const srcOf = (b) => (isItemBuff(b) && b?.gameId ? `/data/sprites/items/iconRaw/${b.gameId}.png` : b?.icon ? "/api/icon?src=" + encodeURIComponent(b.icon) : b?.full || "");
   return function values(pick = 0) {
     const bs = presetBuffs(), b = bs[pick] || bs[0], r = deps.reading() || {}, ss = deps.sessions.snapshot(), live = (v, d) => (v && v.max ? [v.cur, v.max] : d);
     const [hc, hm] = live(r.hp, SAMPLE.hp), [mc, mm] = live(r.mp, SAMPLE.mp), ep = r.exp ? Number(r.exp.pct) : SAMPLE.exp[0], run = !!ss.running;

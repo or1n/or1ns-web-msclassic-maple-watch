@@ -1,6 +1,7 @@
 // Maple Watch: one page for the buff reader, the HP / MP / EXP reader, the rules and the map clock.
 // ONE screen share (the Buffs reader owns the picker, the others read a copy: watch-bus.mjs) and ONE settings record per profile
 // (formulas/watch-settings.mjs, saved under msclassic.maplewatch.v1.<profile>; central-store.mjs syncs it to the hub).
+import { pos as posNow } from "/hub/js/br-match.mjs";
 import "/shared/js/dry.mjs";   // first: ?dry saves nothing (storage and every POST)
 import "/hub/js/buff-reader.mjs";
 import { html, draw, nothing } from "/shared/js/view.mjs";
@@ -163,7 +164,7 @@ const overlayDeps = {
   shortcuts: { get: () => ({ ...hotkeyKeys() }), set: (k) => shortcutsCard.restore(k) }, redrawBuffs: drawBuffs,
   profile: PROFILE_ID, sessions, hpmp, monitor, brCore, setBuffAlerts, readCost, lastRead: readRecords, buffReads,
   reading: () => lastReading,
-  liveBuffs: () => (fullFrame() ? brCore.preset().buffs.flatMap((buff, i) => (statusOf[i]?.cls === "on" ? [{ buff, left: leftOf(i) ?? NaN, duration: realDur(buff) }] : [])) : null),
+  liveBuffs: () => (fullFrame() ? brCore.preset().buffs.flatMap((buff, i) => (statusOf[i]?.cls === "on" ? [{ buff, left: leftOf(i) ?? NaN, duration: realDur(buff), slot: posNow[i]?.x ?? 0 }] : [])).sort((a, b) => a.slot - b.slot) : null),
   grab: () => { const c = fullFrame(); return c ? { source: c, hi: rawFrame()?.source, w: c.width, h: c.height } : null; },
   shareState: () => !!fullFrame(), askShare: () => shareBus.ask.share(),
   mapRead: () => ({ name: mapReader.current?.name || (clock.current != null ? mapNames.get(clock.current) || "" : "") }),

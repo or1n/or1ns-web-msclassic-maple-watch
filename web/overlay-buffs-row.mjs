@@ -64,7 +64,8 @@ export function drawSeconds(ctx, value, x, y, s) {
 }
 
 /** An item picture fills its whole square, a skill icon is drawn for the slot: in the shadow slot an item is made smaller to fit. */
-export const ITEM_IN_SLOT = 0.7;
+/** Where an item picture sits on the 32 x 32 slot: at its own size, centred on whole game pixels, as the game draws it. */
+export const itemRect = (w, h) => ({ x: Math.floor((32 - w) / 2), y: Math.floor((32 - h) / 2), w, h });
 /** Draws buffs [{ img, left, duration, item }] with the panel at (x, y); returns the layout. */
 export function drawBuffsRow(ctx, x, y, w, buffs, s, { panel = true, skin = "panel", plate = true, gap = undefined, pad = undefined, boxX = 0, boxY = 0, boxes = true, corners = "round", frame = true, outline = true, unit = undefined } = {}) {
   const L = layoutBuffsRow(buffs.length, w, s, gap, pad, boxX, boxY), u = s / 32, line = unit ?? u, pv = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
@@ -74,8 +75,11 @@ export function drawBuffsRow(ctx, x, y, w, buffs, s, { panel = true, skin = "pan
     const sl = L.slots[i], bx = x + sl.x, by = y + sl.y;
     if (boxes) paintOps(ctx, cornered(plateOps(skin, { x: bx - boxX, y: by - boxY, w: s + 2 * boxX, h: s + 2 * boxY }, line), corners));   // the background's section frame, one per buff
     if (plate && SLOT?.complete && SLOT.naturalWidth) drawSprite(ctx, SLOT, bx, by, s, s);
-    if (b.img?.complete && b.img.naturalWidth) { const z = plate && b.item ? s * ITEM_IN_SLOT : s; drawSprite(ctx, b.img, bx + (s - z) / 2, by + (s - z) / 2, z, z); }
-    const k = shadeIndex(b.left, b.duration); if (k != null && ready(SHADES[k])) drawSprite(ctx, SHADES[k], bx, by, s, s);
+    if (b.img?.complete && b.img.naturalWidth) {
+      const nw = b.img.naturalWidth, nh = b.img.naturalHeight;
+      if (b.item && nw <= 32 && nh <= 32) { const r = itemRect(nw, nh); drawSprite(ctx, b.img, bx + r.x * u, by + r.y * u, r.w * u, r.h * u); } else drawSprite(ctx, b.img, bx, by, s, s);
+    }
+    const k = shadeIndex(b.left, b.duration); if (plate && k != null && ready(SHADES[k])) drawSprite(ctx, SHADES[k], bx, by, s, s);
     const t = timeShown(b.left); if (!t) return;
     if (t.kind === "sec") drawSeconds(ctx, t.value, bx, by, s);
     else if (ready(MINUTES[t.value])) drawSprite(ctx, MINUTES[t.value], bx + u, by + s - (MINUTES[t.value].naturalHeight + 1) * u, MINUTES[t.value].naturalWidth * u, MINUTES[t.value].naturalHeight * u);

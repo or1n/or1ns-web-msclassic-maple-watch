@@ -1,4 +1,5 @@
 // Maple Watch reader: pop-out, link, alerts and the buff list (split from buff-reader.mjs).
+import { pos as posNow } from "./br-match.mjs";
 import { isItemBuff } from "/hub/js/overlay-values.mjs";
 import "./br-digits.mjs";
 import { html, nothing, draw, fresh } from "/shared/js/view.mjs";
@@ -81,7 +82,7 @@ export function pushState() {
     const p = preset();
     const state = {
       tab: TAB_ID, preset: p.name, sharing: !!stream, count: $("count")?.textContent || "",
-      buffs: p.buffs.map((b, i) => ({ i, name: b.name, item: isItemBuff(b), hotkey: cfgOf(b).key, icon: b.icon && !String(b.icon).startsWith("data:") ? b.icon : "", learned: !!b.ref, duration: realDur(b), left: statusOf[i]?.cls === "on" ? leftOf(i) : null, cls: statusOf[i]?.cls || "grey", status: statusOf[i]?.text || (b.ref ? "waiting" : "learn it first") })),
+      buffs: p.buffs.map((b, i) => ({ i, name: b.name, item: isItemBuff(b), hotkey: cfgOf(b).key, icon: isItemBuff(b) && b.gameId ? `/data/sprites/items/iconRaw/${b.gameId}.png` : b.icon && !String(b.icon).startsWith("data:") ? b.icon : "", slot: statusOf[i]?.cls === "on" ? posNow[i]?.x ?? null : null, learned: !!b.ref, duration: realDur(b), left: statusOf[i]?.cls === "on" ? leftOf(i) : null, cls: statusOf[i]?.cls || "grey", status: statusOf[i]?.text || (b.ref ? "waiting" : "learn it first") })),
       rec: rec ? { i: rec.i, name: p.buffs[rec.i]?.name, armed: !!rec.armed, secs: rec.t0 ? Math.round((Date.now() - rec.t0) / 1000) : 0, frames: rec.frames.length, session: rec.session || "" } : null,
       review: review ? { name: p.buffs[review.i]?.name, frames: review.frames.length, kept: review.frames.filter((f) => f.keep && !f.deleted).length, session: review.session || "" } : null,
       cfg: (() => { const c = rec ? rec.cfg : cfgOf(p.buffs[0]); return { key: c.key, secs: c.secs, every: c.every, autoStop: false }; })(),
