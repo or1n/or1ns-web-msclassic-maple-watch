@@ -275,14 +275,14 @@ shareBus.ask.share = () => $("share").click(); shareBus.ask.stop = endShare;
 
 // ---- tabs: Buffs shows the four buff cards; Vitals and Sessions are drawn by watch-tabs.mjs. The alert design page (text, effects, parts, animation) sits in a
 // collapsed section of Buffs and loads only when it is opened, so the screen share keeps running and the first paint stays light ----
-const TABS = ["watch", "vitals"];
-const BUFF_CARDS = ["cPreset"];   // cAdd and cBuffs (which buffs to track) live in Alerts, step 1
+const TABS = ["vitals"];
+const BUFF_CARDS = [];   // cAdd and cBuffs (which buffs to track) live in Alerts, step 1
 function showTab(which) {
   for (const id of BUFF_CARDS) $(id).hidden = which !== "watch";
   for (const w of TABS) { const a = $("tab" + w[0].toUpperCase() + w.slice(1)); a.setAttribute("aria-selected", String(w === which)); if (w === which) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
 }
 for (const w of TABS) $("tab" + w[0].toUpperCase() + w.slice(1)).addEventListener("click", (e) => { e.preventDefault(); history.replaceState(null, "", "#" + w); showTab(w); });
-{ const w = location.hash.slice(1); if (TABS.includes(w) && w !== "watch") showTab(w); }
+{ const w = location.hash.slice(1); if (TABS.includes(w)) showTab(w); }
 
 drawAll();
 loadLists().then(drawCands);

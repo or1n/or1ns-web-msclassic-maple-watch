@@ -2,6 +2,7 @@
 // one autosave with the rev check. The session bar sits above every tab; Profile is a separate page tab.
 import { html, render } from "/shared/js/view.mjs";
 import { toast } from "/shared/js/feedback.mjs";
+import { ask } from "/shared/js/dialog.mjs";
 import { memoryStore } from "/shared/js/section-card.mjs";
 import { createOverlayStore } from "/hub/js/overlay-store.mjs";
 import { sessionBar, createCaptureLine, captureLine } from "/hub/js/overlay-bars.mjs";
@@ -67,7 +68,7 @@ export function mountOverlayTab(root, deps) {
   function paint() {
     const t = tabs[tab];
     render(html`<div class="ui-topline">${barSlot}<div class="row"><span class="ui-savestate" role="status" data-state=${ui.status.state}>${ui.status.text}</span>${shareChip(deps, ui, cap())}
-        <label class="field" title=${previewLine(pr())}>Preview<select class="select" aria-label="Preview smoothness" @change=${(e) => { pmode = e.target.value; localStorage.setItem("mw.preview", pmode); redraw(); }}>${PREVIEW_MODES.map((m) => html`<option value=${m} ?selected=${m === pmode}>${{ auto: "Auto", low: "Low (1/s)", smooth: "Smooth" }[m]}</option>`)}</select></label></div></div>`, barHost);
+        <label class="field" title=${previewLine(pr())}>Preview speed<select class="select" aria-label="Preview speed" @change=${(e) => { pmode = e.target.value; localStorage.setItem("mw.preview", pmode); redraw(); }}>${PREVIEW_MODES.map((m) => html`<option value=${m} ?selected=${m === pmode}>${{ auto: "Auto", low: "Low (1/s)", smooth: "Smooth" }[m]}</option>`)}</select></label></div></div>`, barHost);
     render(html`<div class="ui-stack">${store.state.loaded ? t.view() : html`<p class="note" role="status">${ui.status.text}</p>`}</div>`, root);
     if (store.state.loaded) t.after?.();
     fit();
@@ -75,8 +76,9 @@ export function mountOverlayTab(root, deps) {
   /** The shell fills the window below whatever sits above it (bars, tabs): its top edge is measured, never guessed. */
   function fit() { const c = /** @type {HTMLElement | null} */ (root.querySelector(".ui-cols")); if (c) c.style.setProperty("--top", `${Math.round(c.getBoundingClientRect().top + window.scrollY)}px`); }
   window.addEventListener("resize", () => fit());
+  async function sure(title, text, ok, run) { if (await ask({ title, text, ok, tone: "danger" })) run(); }
   function tickBars() {
-    render(sessionBar({ snap: sessions.snapshot(), map: deps.mapInfo(), profile, act: { start: () => sessions.start(), pause: () => sessions.togglePause(), reset: () => sessions.quickReset(), stop: () => sessions.stop(), history: deps.openHistory } }), barSlot);
+    render(sessionBar({ snap: sessions.snapshot(), map: deps.mapInfo(), profile, shared: !!deps.shareState(), act: { start: () => sessions.start(), pause: () => sessions.togglePause(), reset: () => sure("Reset this session?", "Time, EXP and drops go back to zero. This cannot be undone.", "Reset", () => sessions.quickReset()), stop: () => sure("End this session?", "It is saved to History and the counters stop.", "End session", () => sessions.stop()), history: deps.openHistory } }), barSlot);
     render(captureLine(cap(), deps.readCost().readMs, null), capHost);
   }
   setInterval(() => { tickBars(); redraw(); }, 1000);   // the bar is on every tab, so it ticks while the overlay tabs are hidden too

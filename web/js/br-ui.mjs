@@ -7,6 +7,7 @@ import { keyLabel } from "/hub/overlay-render.mjs";
 import { adoptCss } from "/shared/js/css-sheet.mjs";
 import { loadSkillBuild, skillBuildView, bindSkillBuild, fitLevels, buffSeconds } from "/shared/js/skill-build.mjs";
 import { openSection } from "/shared/js/collapse.mjs";
+import { toast } from "/shared/js/feedback.mjs";
 import { workerUrl } from "/shared/js/worker-url.mjs";
 import { $, COUNT_CHOICES, COUNT_DEFAULT, LABEL, REPEAT_KEY, SH, SOUNDS, SW, TICK, banner, endAlert, frameCount, frozenShown, nagFn, nags, play, playChosen, playTone, preset, save, state, stopNags, stops, stream, useProc } from "./br-core.mjs";
 import { armBase, armPoll, armRecording, beginRecording, cfgOf, disarm, drawReview, postJson, rec, recTimer, review, set_rec, set_review, stopRecording } from "./br-record.mjs";
@@ -260,7 +261,9 @@ $("pnew").addEventListener("click", () => {
 });
 $("pdel").addEventListener("click", () => {
   if (state.presets.length < 2) return;
+  const at = state.presets.findIndex((p) => p.id === state.active), gone = state.presets[at];
   state.presets = state.presets.filter((p) => p.id !== state.active); state.active = state.presets[0].id; resetWatch(); save(); drawAll();
+  toast(`Deleted preset "${gone.name}"`, { timeout: 15000, action: { label: "Undo", run: () => { state.presets.splice(at, 0, gone); state.active = gone.id; resetWatch(); save(); drawAll(); } } });
 });
 $("pname").addEventListener("change", (e) => { preset().name = /** @type {any} */ (e.target).value.trim() || preset().name; save(); drawPresets(); });
 $("plevel").addEventListener("change", (e) => { preset().level = /** @type {any} */ (e.target).value; save(); drawSkills(); });

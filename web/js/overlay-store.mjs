@@ -19,7 +19,7 @@ export function createOverlayStore({ fetchFn = (u, o) => fetch(u, o), onChange =
     try {
       const r = await fetchFn(url);
       if (!r.ok) { set("error", `Could not load (${r.status})`); return doc; }
-      doc = normalizeV3(await r.json()); state.loaded = true; hist.reset(); set("saved", "Loaded");
+      doc = normalizeV3(await r.json()); state.loaded = true; hist.reset(); set("saved", "");
     } catch { set("error", "The hub is not running: changes cannot be saved"); }
     return doc;
   }

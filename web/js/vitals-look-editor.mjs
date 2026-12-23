@@ -35,7 +35,7 @@ function tools(k) {
   const e = k.el(), look = normalizeLook(e.look);
   const set = (patch) => k.edit("look " + Object.keys(patch)[0], (x) => { x.look = { ...normalizeLook(x.look), ...patch, preset: "custom" }; });
   const num = (label, key, lo, hi, unit) => { const [min, max] = range(key, lo, hi); return fieldRow({ label, value: look[key] ?? D()[key] ?? lo, def: D()[key], min, max, step: 0.01, unit, id: `look-${e.id}-${key}`, onChange: (v) => set({ [key]: v }) }); };
-  const seg = (label, key, options, showLabel = true) => segmented({ label, value: look[key], options, showLabel, onChange: (v) => set({ [key]: v }) });
+  const seg = (label, key, options, caption = false) => segmented({ label, value: look[key], options, caption, onChange: (v) => set({ [key]: v }) });
   const chk = (label, key) => html`<label class="opt"><input type="checkbox" .checked=${!!look[key]} @change=${(ev) => set({ [key]: ev.target.checked })}> ${label}</label>`;
   return { e, look, num, seg, chk };
 }
@@ -50,7 +50,7 @@ export function styleCard(k) {
 /** Where the name, the value and the percent sit, and how big they are. */
 export function textCard(k) {
   const t = tools(k);
-  return html`${t.seg("Name (HP / MP / EXP)", "labelPos", icons(PLACE))}${t.seg("Value (current / max)", "valuePos", icons(PLACE))}${t.seg("Percent", "percentPos", icons(PLACE))}
+  return html`${t.seg("Name (HP / MP / EXP)", "labelPos", icons(PLACE), true)}${t.seg("Value (current / max)", "valuePos", icons(PLACE), true)}${t.seg("Percent", "percentPos", icons(PLACE), true)}
     <div class="ui-fieldgrid">${t.num("Name size", "labelSize", 0.5, 3, "x")}${t.num("Value and percent size", "valueSize", 0.5, 3, "x")}</div>`;
 }
 /** Sizes of the panel itself. */

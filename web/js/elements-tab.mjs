@@ -3,6 +3,7 @@
 //   canvas: the game picture at 1 fps behind the elements; press selects, drag moves (3 px), release keeps selection and position (canvas-select).
 //   properties: section cards with Basic and Advanced; every number is a field row with Reset; the effects have their own card and a locked-aspect preview.
 import { html, nothing } from "/shared/js/view.mjs";
+import { drawSample } from "/shared/js/preview-sample.mjs";
 import { mountCanvasEditor } from "/shared/js/canvas-editor.mjs";
 import { sectionCard } from "/shared/js/section-card.mjs";
 import { renderDocument } from "/hub/overlay-element.mjs";
@@ -64,7 +65,7 @@ export function createElementsTab(c, kind) {
       aspect, label: `${noun} preview with the game picture`, apply: onApply, animated: () => true, motion: () => !single && play, zoom: true,   // motion: the effects were asked for, so they run under reduced motion too
        loupe: true, menu: (id) => { const e = store.element(id); if (!e || single) return []; return [{ label: "Duplicate", run: () => onApply({ type: "duplicate" }) }, { label: e.on ? "Hide" : "Show", run: () => store.mutate("Show " + noun, (d) => { d.elements.find((x) => x.id === id).on = !e.on; }) }, { label: "Bring forward", run: () => store.mutate("Reorder", (d) => { moveElement(d, id, 1); }) }, { label: "Delete", run: () => remove(e) }]; }, pictureMs: () => c.pictureMs(),
       anchor: (id) => anchorOfItem(store.doc, id),
-      picture: (ctx, w, h) => { const g = (() => { try { return c.grab(); } catch { return null; } })(); if (g?.source) { try { ctx.drawImage(g.source, 0, 0, w, h); return; } catch { /* not drawable yet */ } } const gr = ctx.createLinearGradient(0, 0, w, h); gr.addColorStop(0, "#26384a"); gr.addColorStop(1, "#0d141c"); ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h); },
+      picture: (ctx, w, h) => { const g = (() => { try { return c.grab(); } catch { return null; } })(); if (g?.source) { try { ctx.drawImage(g.source, 0, 0, w, h); return; } catch { /* not drawable yet */ } } drawSample(ctx, w, h); },
       paint: (ctx, w, h, t) => { const d = docOf(); renderDocument(ctx, w, h, d, c.values(), { t: play || single ? t * 1000 : 1e7, ...effects(t * 1000), buffCount: c.values().buffs.length, visible: new Set(d.elements.map((e) => e.id)), valuesFor }); },
       items: (w, h) => { const d = docOf(), lay = layoutDocument(d, ctxFor(w, h)), items = itemBoxes(d, lay, kind); const o = {}; for (const [id, box] of Object.entries(items)) { const el = store.element(id); const g = id.startsWith("g:") ? store.doc.groups.find((x) => x.id === id.slice(2)) : null; o[id] = { box, label: el?.name || (g ? `${g.name} (merged)` : id), tone: kind === "alert" ? "accent" : "info" }; } const e = cur(); if (kind === "alert" && e?.on) for (const [id, it] of Object.entries(partItems(store.doc, e, lay))) o[id] = { box: it.box, label: it.label, tone: "info" }; return o; },
     });
@@ -76,11 +77,11 @@ export function createElementsTab(c, kind) {
     const row = (e, i) => html`<li class="ui-aura" data-selected=${String(e.id === ui.sel)} data-on=${String(e.on)} @click=${() => selectEl(e.id)} @keydown=${(ev) => { if (ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); selectEl(e.id); } }}>
       <input type="checkbox" .checked=${e.on} aria-label=${"Show " + e.name} title="Show or hide" @click=${(ev) => ev.stopPropagation()} @change=${(ev) => store.mutate("Show " + noun, (d) => { d.elements.find((x) => x.id === e.id).on = ev.target.checked; })}>
       <button type="button" class="ui-aura__name ui-aura__pick" aria-pressed=${String(e.id === ui.sel)}>${e.name}</button>
-      <span class="row" @click=${(ev) => ev.stopPropagation()}>
+      <details class="ui-rowmenu" @click=${(ev) => ev.stopPropagation()} @keydown=${(ev) => ev.stopPropagation()}><summary class="btn btn--sm" aria-label=${"Actions for " + e.name} title="Move, copy or delete">⋯</summary><span class="row">
         <button class="btn btn--sm" type="button" aria-label="Move up" ?disabled=${i === 0} @click=${() => store.mutate("Reorder", (d) => { moveElement(d, e.id, -1); })}>Up</button>
         <button class="btn btn--sm" type="button" aria-label="Move down" ?disabled=${i === els.length - 1} @click=${() => store.mutate("Reorder", (d) => { moveElement(d, e.id, 1); })}>Down</button>
         <button class="btn btn--sm" type="button" @click=${() => { let n = null; store.mutate("Copy " + noun, (d) => { n = duplicateElement(d, e.id); }); if (n) selectEl(n.id); }}>Copy</button>
-        <button class="btn btn--sm btn--danger" type="button" @click=${() => remove(e)}>Delete</button></span></li>`;
+        <button class="btn btn--sm btn--danger" type="button" @click=${() => remove(e)}>Delete</button></span></details></li>`;
     const menu = Object.entries(TEMPLATES).filter(([, t]) => t.tab === "alerts");
     return html`<section class="ui-stack" aria-label=${noun + " list"}>
       <div class="row ui-listhead"><h2>Alerts</h2>

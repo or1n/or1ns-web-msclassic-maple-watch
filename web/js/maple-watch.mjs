@@ -137,7 +137,7 @@ setInterval(() => {
 
 renderRules(); renderMap();
 pagePrefetch().add("maple-watch:maps", () => loadMaps());   // collapsed: read in browser idle time after the first paint
-if (!["#preset", "#watch"].includes(location.hash)) loadMaps();
+loadMaps();
 
 // ---- the one Overlay tab (auras, readout, HP/MP alerts, screen, session bar), the rest of the tabs
 const hpmp = createHpMp({ profile: PROFILE_ID, onLog: note });
@@ -159,7 +159,7 @@ const overlayTab = mountOverlayTab($("overlayHost"), {
   mapLayout: () => mapReader.status.layout || "none",
   mapInfo: () => { const m = mapReader.current, name = m?.name || (clock.current != null ? mapNames.get(clock.current) || "" : ""); return { name, confidence: m ? m.confidence : null, state: !name ? "none" : m && m.confidence >= 0.9 ? "ok" : "warn" }; },
 });
-initTabs({ onHistory: openHistory, onShow: (id) => { if (id !== "preset") loadMaps(); if (["setup", "alerts", "vitals"].includes(id)) overlayTab.show(id); } });
+initTabs({ onHistory: openHistory, onShow: (id) => { loadMaps(); if (["setup", "alerts", "vitals"].includes(id)) overlayTab.show(id); } });
 settleLayout($("watch-grid"), { quietMs: 60 });   // T15: safety net only: reveals once the grid reported its first pack plus a short quiet time (the causes are reserved below)
 // One window, no page scroll: every tab fills the window below its own top edge (CSS `.ui-cols`, `.ui-shell-pages`); the footer and jump buttons are hidden here.
 document.body.dataset.shell = "fit";

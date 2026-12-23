@@ -8,14 +8,20 @@ const TEXT = (str, at = "bottom-center") => ({ on: true, str, font: "system", si
 const PULSE = { anim: { start: { kind: "pop", ms: 200 }, main: { kind: "pulse", speed: 1.5, intensity: 40 }, finish: { kind: "fade", ms: 200 } }, glow: { on: true, color: "#ffd84a", strength: 40 } };
 const BAR = (stat) => ({ on: true, stat, style: "game", w: "auto", h: "auto", showPercent: true, showValues: true, backdrop: "game" });
 const alert = (name, trigger, parts, at = { anchor: "middle-center", dx: 0, dy: -12 }) => ({ name, kind: "alert", group: "alerts", trigger, parts, place: at, fx: PULSE, repeat: { everyMs: 2000, sound: true, volume: 80 } });
+// Two stages: a warning appears once and stays still and silent; danger pops, glows red and chimes until it is over.
+const STILL = { anim: { start: PULSE.anim.start, main: { kind: "none", speed: 1, intensity: 0 }, finish: PULSE.anim.finish }, glow: { on: false, color: "#ffd84a", strength: 40 } };
+const warn = (...a) => ({ ...alert(...a), fx: STILL, repeat: { everyMs: 0, sound: false, volume: 80 } });
+const danger = (...a) => ({ ...alert(...a), fx: { ...STILL, glow: { on: true, color: "#ff3b30", strength: 70 } }, repeat: { everyMs: 1500, sound: true, volume: 80 } });
 const panel = (name, content, parts, extra = {}) => ({ name, kind: "panel", group: "vitals", content, parts, place: { anchor: "bottom-center", dx: 0, dy: 0 }, ...extra });
 
 /** key -> { label, hint, tab ("alerts" | "vitals"), make() } */
 export const TEMPLATES = {
   vitals: { tab: "vitals", label: "Vitals panel", hint: "One panel: tick HP, MP, EXP, details, map and buffs", make: () => ({ ...panel("Vitals", "bars", { bar: BAR("hp"), text: { ...TEXT("", "middle-center"), size: 2.6 }, icon: { ...ICON, size: 3.2 } }), show: { hp: true, mp: true, exp: true, details: false, map: false, buffs: false }, details: ["perhour", "ttl"], buffsAttach: "above", order: "bars-first" }) },
   "buff-ends": { tab: "alerts", label: "Buff ends", hint: "Icon, key and name when a buff runs out", make: () => alert("Buff ends", { source: "buff", when: "ends", buffId: "any", secs: 0 }, { icon: ICON, key: KEY, text: TEXT("{buff}") }) },
-  "hp-low": { tab: "alerts", label: "HP low", hint: "Shows below a percent of HP", make: () => alert("HP low", { source: "hp", when: "below", pct: 30, hyst: 2 }, { icon: ICON, key: KEY, text: TEXT("Low HP") }, { anchor: "middle-center", dx: 0, dy: -4 }) },
-  "mp-low": { tab: "alerts", label: "MP low", hint: "Shows below a percent of MP", make: () => alert("MP low", { source: "mp", when: "below", pct: 20, hyst: 2 }, { icon: ICON, key: KEY, text: TEXT("Low MP") }, { anchor: "middle-center", dx: 0, dy: 4 }) },
+  "hp-low": { tab: "alerts", label: "HP low", hint: "Shows below a percent of HP", make: () => warn("HP low", { source: "hp", when: "below", pct: 30, hyst: 2 }, { icon: ICON, key: KEY, text: TEXT("Low HP") }, { anchor: "middle-center", dx: 0, dy: -4 }) },
+  "mp-low": { tab: "alerts", label: "MP low", hint: "Shows below a percent of MP", make: () => warn("MP low", { source: "mp", when: "below", pct: 20, hyst: 2 }, { icon: ICON, key: KEY, text: TEXT("Low MP") }, { anchor: "middle-center", dx: 0, dy: 4 }) },
+  "hp-danger": { tab: "alerts", label: "HP danger", hint: "Red glow and a chime below a lower percent of HP", make: () => danger("HP danger", { source: "hp", when: "below", pct: 15, hyst: 2 }, { icon: { ...ICON, size: 9 }, key: KEY, text: TEXT("HP danger") }, { anchor: "middle-center", dx: 0, dy: -10 }) },
+  "mp-danger": { tab: "alerts", label: "MP danger", hint: "Red glow and a chime below a lower percent of MP", make: () => danger("MP danger", { source: "mp", when: "below", pct: 8, hyst: 2 }, { icon: { ...ICON, size: 9 }, key: KEY, text: TEXT("MP danger") }, { anchor: "middle-center", dx: 0, dy: 10 }) },
   "exp-low": { tab: "alerts", label: "EXP low", hint: "Shows when EXP per hour drops", make: () => alert("EXP low", { source: "exp", when: "perHour-below", value: 1000000 }, { text: TEXT("EXP per hour is low", "middle-center") }, { anchor: "top-center", dx: 0, dy: 10 }) },
 };
 /** An id not used yet: base, base-2, base-3 ... (a-z0-9- only, at most 32). */

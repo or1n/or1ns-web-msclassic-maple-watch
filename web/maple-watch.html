@@ -25,7 +25,6 @@
     <a href="#setup" role="tab" id="tabOverlay" aria-current="page" aria-selected="true" title="Watch areas: where the readers look on the game picture">Setup</a>
     <a href="#alerts" role="tab" id="tabAlerts" aria-selected="false" title="Buff, HP, MP and EXP alerts">Alerts</a>
     <a href="#vitals" role="tab" id="tabPanels" aria-selected="false" title="EXP, HP and MP bars, info panel, buffs row">Vitals</a>
-    <a href="#preset" role="tab" id="tabWatch" aria-selected="false" title="Share the game window, the buff preset and each buff's picture. Reads only the picture you share: no game files, nothing sent to the game.">Profile</a>
     <a href="#readers" role="tab" id="tabVitals" aria-selected="false" hidden>Readers</a>
   </nav>
   <!-- the session bar (state, Start / Pause / Reset / Stop, History) sits above every tab -->
@@ -67,8 +66,8 @@
   <section id="cSound" class="ui-stack" hidden aria-label="Sound">
     <div class="form-grid">
       <label class="field">Sound <select id="sound"></select></label>
-      <label class="field">Repeat the recast sound every (ms) <input id="repeatMs" type="number" min="250" max="10000" step="50"></label>
-      <label class="field">Pause between voice repeats (ms) <input id="voiceMs" type="number" min="0" max="20000" step="100"></label>
+      <label class="field">Repeat the recast sound every (ms) <input id="repeatMs" aria-label="Repeat the recast sound every, in milliseconds" type="number" min="250" max="10000" step="50"></label>
+      <label class="field">Pause between voice repeats (ms) <input id="voiceMs" aria-label="Pause between voice repeats, in milliseconds" type="number" min="0" max="20000" step="100"></label>
       <label class="field">Repeat speed <input id="rangeMs" type="range" min="250" max="10000" step="50" aria-describedby="repeatOut"><output id="repeatOut" class="note"></output></label>
     </div>
     <div class="row"><button id="test" type="button">Test sound</button></div>

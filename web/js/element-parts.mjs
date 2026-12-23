@@ -15,18 +15,15 @@ const FONT_OPTS = [...FONTS, "maple-game"].map((f) => [f, f === "maple-game" ? "
 const PARTS = [["icon", "Icon"], ["text", "Text"], ["key", "Key"]];
 /** The on/off switch of one part. */
 const toggle = (k, name, label) => html`<label class="opt"><input type="checkbox" .checked=${!!part(k.el(), name)?.on} @change=${(e) => k.edit(name, (x) => setPartOn(x, name, e.target.checked))}> ${label}</label>`;
-/** One column per part (icon, text, key); rows: shown, size, place, nudge across, nudge down. */
+/** One section per part (icon, text, key), one open at a time: shown, size, place, nudge across, nudge down. */
 export function partsBasic(k) {
   const e = k.el(); if (!e || e.kind === "panel") return nothing; const p = e.parts;
-  const row = (title, cell) => html`<div class="ui-matrix__head">${title}</div>${PARTS.map(([n]) => html`<div class="ui-matrix__cell">${p[n]?.on ? cell(n) : html`<span class="note">off</span>`}</div>`)}`;
-  return html`<div class="ui-matrix" role="group" aria-label="Text, icon and key">
-      <div class="ui-matrix__head"></div>${PARTS.map(([n, label]) => html`<div class="ui-matrix__col">${toggle(k, n, label)}</div>`)}
-      ${row("Size (% screen, key % icon)", (n) => (n === "icon" ? k.num("Icon size (% screen)", "parts.icon.size", 0.5, 50, 0.01) : n === "text" ? k.num("Text size (% screen)", "parts.text.size", 0.5, 30, 0.01) : keySize(k)))}
-      ${row("Place", (n) => (n === "icon" ? html`<span class="note">Drag it, or Place</span>` : placeGrid(k, n)))}
-      ${row("Across", (n) => (n === "icon" ? nothing : nudge(k, n, "x")))}
-      ${row("Down", (n) => (n === "icon" ? nothing : nudge(k, n, "y")))}
-    </div>
-    ${p.text?.on ? k.txt("Text (use {buff} {key})", "parts.text.str", 80) : nothing}`;
+  const size = (n) => (n === "icon" ? k.num("Icon size (% screen)", "parts.icon.size", 0.5, 50, 0.01) : n === "text" ? k.num("Text size (% screen)", "parts.text.size", 0.5, 30, 0.01) : keySize(k));
+  const body = (n) => (n === "icon" ? html`${size(n)}<p class="note">Drag it on the preview, or use Place below.</p>`
+    : html`${size(n)}${placeGrid(k, n)}${nudge(k, n, "x")}${nudge(k, n, "y")}${n === "text" ? k.txt("Text (use {buff} {key})", "parts.text.str", 80) : nothing}`);
+  return html`<div class="ui-lookparts">${PARTS.map(([n, label]) => html`<details class="ui-lookpart" name="look-part" ?data-off=${!p[n]?.on}>
+    <summary>${label}<span>${p[n]?.on ? "on" : "off"}</span></summary>
+    <div class="ui-stack">${toggle(k, n, "Show " + label.toLowerCase())}${p[n]?.on ? body(n) : nothing}</div></details>`)}</div>`;
 }
 /** The key is as high as the text line, or a percent of the icon. One choice, so the percent always applies when it shows. */
 function keySize(k) {

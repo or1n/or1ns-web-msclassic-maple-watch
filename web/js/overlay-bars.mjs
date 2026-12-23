@@ -1,11 +1,19 @@
 // The two always-visible lines of the Overlay tab: the SESSION bar (state, time, EXP per hour, map, buttons) and the CAPTURE status line.
 import { html, nothing } from "/shared/js/view.mjs";
 
-/** @param {{ snap: any, map: { name: string, confidence: number | null, state: string }, profile: string, act: Record<string, () => void> }} o */
-export function sessionBar({ snap, map, profile, act }) {
-  const s = snap, st = !s.running ? "No session" : s.paused ? "Paused" : "Running";
+/** The one state of the session: what it is called, the dot colour and which buttons are valid. */
+export function sessionState(s, shared) {
+  if (!s.running) return { name: shared ? "Ready" : "Not shared", dot: "none", buttons: ["start", "history"] };
+  const buttons = ["pause", "reset", "stop", "history"];
+  if (s.paused) return { name: "Paused", dot: "warn", buttons };
+  return shared ? { name: "Running", dot: "ok", buttons } : { name: "Waiting for game", dot: "warn", buttons };
+}
+
+/** @param {{ snap: any, map: { name: string, confidence: number | null, state: string }, profile: string, shared: boolean, act: Record<string, () => void> }} o */
+export function sessionBar({ snap, map, profile, shared, act }) {
+  const s = snap, st = sessionState(s, shared), has = (id) => st.buttons.includes(id);
   return html`<section class="ui-sessionbar" aria-label="Session and map">
-    <span class="ui-sessionbar__stat"><b role="status"><span class="ui-sessionbar__dot" data-state=${!s.running ? "none" : s.paused ? "warn" : "ok"}></span>${st}</b><span>Session</span></span>
+    <span class="ui-sessionbar__stat"><b role="status"><span class="ui-sessionbar__dot" data-state=${st.dot}></span>${st.name}</b><span>Session</span></span>
     <span class="ui-sessionbar__stat"><b>${s.running ? s.clock : "-"}</b><span>Session time</span></span>
     <span class="ui-sessionbar__stat"><b>${s.running ? s.perHour.toLocaleString() : "-"}</b><span>EXP per hour</span></span>
     <span class="ui-sessionbar__stat"><b>${s.running ? s.exp.toLocaleString() : "-"}</b><span>EXP gained</span></span>
@@ -13,10 +21,10 @@ export function sessionBar({ snap, map, profile, act }) {
       <b><span class="ui-sessionbar__dot" data-state=${map.state}></span>${map.name || "Map not read yet"}</b><span>Map${map.confidence != null ? ` · ${Math.round(map.confidence * 100)} % sure` : ""}</span></span>
     <span class="ui-sessionbar__stat"><b>${profile}</b><span>Profile</span></span>
     <span class="row">
-      <button class="btn btn--primary" type="button" ?disabled=${s.busy || s.running} @click=${act.start}>Start session</button>
-      <button class="btn" type="button" ?disabled=${s.busy || !s.running} aria-pressed=${String(s.paused)} title="Stops the timer and EXP per hour while you are AFK" @click=${act.pause}>${s.paused ? "Resume timer" : "Pause timer"}</button>
-      <button class="btn btn--danger" type="button" ?disabled=${s.busy || !s.running} title="Zeroes EXP per hour, time and drops of the running session" @click=${act.reset}>Reset session</button>
-      <button class="btn" type="button" ?disabled=${s.busy || !s.running} @click=${act.stop}>Stop</button>
+      ${has("start") ? html`<button class="btn btn--primary" type="button" ?disabled=${s.busy} @click=${act.start}>Start session</button>` : nothing}
+      ${has("pause") ? html`<button class="btn" type="button" ?disabled=${s.busy} aria-pressed=${String(s.paused)} title="Stops the timer and EXP per hour while you are AFK" @click=${act.pause}>${s.paused ? "Resume" : "Pause"}</button>` : nothing}
+      ${has("reset") ? html`<button class="btn btn--danger" type="button" ?disabled=${s.busy} title="Zeroes EXP per hour, time and drops of the running session" @click=${act.reset}>Reset</button>` : nothing}
+      ${has("stop") ? html`<button class="btn" type="button" ?disabled=${s.busy} title="Saves the session and ends it" @click=${act.stop}>End session</button>` : nothing}
       <button class="btn" type="button" title="Past and running sessions, EXP and drops per map" @click=${act.history}>History</button></span>
     ${s.err ? html`<span class="err" role="alert">${s.err}</span>` : nothing}
   </section>`;
