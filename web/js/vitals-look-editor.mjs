@@ -3,14 +3,20 @@
 import { html } from "/shared/js/view.mjs";
 import { fieldRow } from "/shared/js/field-row.mjs";
 import { segmented, segIcon } from "/shared/js/segmented.mjs";
+import { swatchField } from "/shared/js/swatch-field.mjs";
 import { LOOK, normalizeLook, presetLook } from "/formulas/vitals-look.mjs";
 import { BAR_STYLES } from "/formulas/overlay-v3.mjs";
 
 const D = () => LOOK.defaults;
 const range = (key, lo, hi) => /** @type {any} */ (LOOK.ranges)[key] ?? [lo, hi];
 const PRESET = { game: "Game", white: "White", compact: "Compact", minimal: "Minimal", "top-strip": "Top strip", "outline-only": "Outline", custom: "Custom" };
-const BACK = { off: "None", panel: "Dark", top: "Gradient", white: "White" };
-const BAR = { game: ["Game gauge", [[2, 4, 28, 8, 0.35], [2, 4, 20, 8], [2, 5, 20, 2, 0.6]]], maple: ["Maple gauge", [[1, 2, 30, 12, 0.25], [3, 4, 18, 8]]], plain: ["Plain bar", [[2, 6, 28, 4, 0.35], [2, 6, 18, 4]]] };
+const BACK = { off: "None", panel: "Dark", top: "Gradient", white: "White", window: "Window blue", minimap: "Minimap", wood: "Wood", parchment: "Book page", lime: "Green", rose: "Rose", dusk: "Dusk" };
+/** @type {[string, string][]} */
+const MARKS = [["", "Own shade"], ["#ffffff", "White"], ["#000000", "Black"], ["#ffd23c", "Yellow"], ["#ff8c1a", "Orange"], ["#ff3b30", "Red"], ["#3ddc57", "Green"], ["#2fd6f0", "Cyan"], ["#3f6bff", "Blue"], ["#b45cff", "Purple"], ["#ff5fa8", "Pink"]];
+const BAR = { game: ["Game gauge", [[2, 4, 28, 8, 0.35], [2, 4, 20, 8], [2, 5, 20, 2, 0.6]]], maple: ["Maple gauge", [[1, 2, 30, 12, 0.25], [3, 4, 18, 8]]], plain: ["Plain bar", [[2, 6, 28, 4, 0.35], [2, 6, 18, 4]]],
+  party: ["Party gauge (white rim)", [[1, 3, 30, 1], [1, 12, 30, 1], [1, 4, 1, 8], [30, 4, 1, 8], [3, 5, 18, 6]]], boss: ["Boss gauge (shaded)", [[2, 4, 28, 8, 0.25], [2, 4, 20, 3, 0.7], [2, 7, 20, 2], [2, 9, 20, 3, 0.45]]],
+  gloss: ["Glossy button bar", [[3, 3, 26, 10, 0.3], [4, 4, 18, 8], [5, 5, 16, 3, 0.5]]], cells: ["Pixel cells", [[2, 4, 4, 8], [7, 4, 4, 8], [12, 4, 4, 8], [17, 4, 4, 8], [22, 4, 4, 8, 0.3], [27, 4, 3, 8, 0.3]]],
+  capsule: ["Capsule (slider)", [[5, 3, 22, 1], [5, 12, 22, 1], [3, 4, 2, 8], [27, 4, 2, 8], [6, 6, 14, 4]]] };
 const STRIPE = {
   none: ["No 10 % marks", [[2, 4, 28, 8]]],
   soft: ["Soft marks", [[2, 4, 8, 8], [11, 4, 9, 8, 0.7], [21, 4, 9, 8]]],
@@ -45,6 +51,7 @@ export function styleCard(k) {
   return html`${segmented({ label: "Preset", value: t.look.preset, options: LOOK.enums.preset.filter((p) => p !== "custom").map((p) => ({ value: p, title: `${PRESET[p] ?? p} preset: writes every look setting`, text: PRESET[p] ?? p })), onChange: (p) => k.edit("look preset", (x) => { x.look = presetLook(p); }) })}
     <div class="row">${segmented({ label: "Bar style", value: t.e.parts.bar?.style ?? "game", options: BAR_STYLES.map((s) => ({ value: s, title: BAR[s]?.[0] ?? s, icon: segIcon(BAR[s]?.[1] ?? []) })), onChange: (v) => k.setAt("parts.bar.style", v) })}
       ${t.seg("10 % marks", "stripes", icons(STRIPE))}</div>
+    ${swatchField({ label: "EXP 10 % mark colour", value: t.look.markColor, swatches: MARKS, onChange: (v) => k.edit("look markColor", (x) => { x.look = { ...normalizeLook(x.look), markColor: v, preset: "custom" }; }) })}
     <div class="row">${t.seg("Background", "gradient", LOOK.enums.gradient.map((g) => ({ value: g, title: `Background: ${BACK[g] ?? g}`, text: BACK[g] ?? g })))}${t.chk("Frame", "frame")}${t.chk("Outline", "outline")}</div>`;
 }
 /** Where the name, the value and the percent sit, and how big they are. */
@@ -57,12 +64,13 @@ export function textCard(k) {
 export function barsCard(k) {
   const t = tools(k), w = t.e.parts.bar?.w;
   return html`<div class="ui-fieldgrid">${fieldRow({ label: "Panel width", value: typeof w === "number" ? w : 20, def: 20, min: 5, max: 100, step: 0.01, unit: "% screen", id: `e-${t.e.id}-bar-w`, onChange: (v) => k.setAt("parts.bar.w", v) })}
-    ${t.num("Bar height", "barHeight", 0.5, 3, "x")}${t.num("Gap", "gap", 0, 8, "px")}${t.e.show?.details || t.e.show?.map ? html`${t.num("Detail row padding", "rowPad", 0, 12, "px")}${t.num("Detail column padding", "colPad", 0, 40, "px")}` : ""}</div>`;
+    ${t.num("Bar height", "barHeight", 0.5, 3, "x")}${t.num("Gap", "gap", 0, 8, "px")}${t.e.show?.details || t.e.show?.map ? html`${t.num("Row padding", "rowPad", 0, 12, "px")}${t.num("Column padding", "colPad", 0, 40, "px")}` : ""}</div>`;
 }
 /** The buffs row. */
 export function buffsCard(k) {
   const t = tools(k);
   return html`<div class="row">${segmented({ label: "Buffs row", value: t.e.buffsAttach, options: [{ value: "above", title: "Buffs above the panel", text: "Above" }, { value: "below", title: "Buffs below the panel", text: "Below" }], onChange: (v) => k.setAt("buffsAttach", v) })}
+      ${t.seg("Lined up", "buffAlign", [{ value: "left", title: "Buffs start at the panel's left edge", text: "Left" }, { value: "center", title: "Buffs centred on the panel", text: "Middle" }, { value: "right", title: "Buffs end at the panel's right edge", text: "Right" }])}
       ${t.seg("Icon style", "buffStyle", [{ value: "plate", title: "The game's buff slot with its shadow behind each icon", text: "With shadow" }, { value: "icon", title: "The icon only", text: "Icon only" }])}${t.chk("Background", "buffBack")}</div>
     <div class="ui-fieldgrid">${t.num("Icon size", "buffSize", 0.5, 3, "x")}${t.num("Spacing", "buffGap", 0, 24, "px")}${t.num("Padding", "buffPad", 0, 24, "px")}</div>`;
 }

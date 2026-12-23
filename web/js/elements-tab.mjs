@@ -110,8 +110,8 @@ export function createElementsTab(c, kind) {
     const k = elementKit(store, e.id), card = cardsFor();
     return html`<div class="ui-cols ui-cols--studio">
       <div class="ui-cols__a">${card("content", "Show", showCard(k))}${card("place", "Place", placeBasic(k))}</div>
-      <div class="ui-cols__main"><div class="row ui-listhead">${history()}<span class="note">Drag the panel to move it.</span></div>
-        <div class="ui-stagewrap" data-cta="top">${canvasHost}${shareCard(c.deps, ui, c.redraw)}</div>${card("barlook", "Style", styleCard(k))}</div>
+      <div class="ui-cols__main"><div class="ui-stagewrap" data-cta="bottom">${canvasHost}${shareCard(c.deps, ui, c.redraw)}</div>
+        <div class="row ui-listhead">${history()}<span class="note">Drag the panel to move it.</span></div>${card("barlook", "Style", styleCard(k))}</div>
       <div class="ui-cols__b">${card("text", "Name, value, percent", textCard(k))}${card("bars", "Bars and spacing", barsCard(k))}${e.show?.buffs && e.on ? card("buffs", "Buffs", buffsCard(k)) : nothing}</div></div>`;
   }
   /** MWatch shows the HP / MP alert from the profile's gauge config: its text follows the element. */

@@ -6,6 +6,7 @@ import { layoutGrid, drawGrid, DETAIL_LABEL } from "./overlay-info.mjs";
 import { drawBuffsRow, buffsWidth } from "./overlay-buffs-row.mjs";
 export { buffsWidth };
 import { drawBar } from "./overlay-bar.mjs";
+import { skinOf } from "../formulas/vitals-skins.mjs";
 
 export const PAD = 4, SECTION_GAP = 3, MIN_SIDE_W = 96, MIN_W = 376;   // MIN_W: a panel with details or the map is never narrower (three columns fit)
 const STATS = ["hp", "mp", "exp"];
@@ -53,7 +54,9 @@ export function buffsRow(el, look, u, count) {
   const s = Math.max(8, 32 * look.buffSize * u), gap = look.buffGap * u, pad = look.buffPad * u;
   return { s, gap, pad, w: buffsWidth(count, s, gap, pad), h: s + 2 * pad };
 }
-const paintBuffs = (ctx, x, y, list, R, look) => drawBuffsRow(ctx, x, y, R.w, list, R.s, { gap: R.gap, pad: R.pad, panel: look.buffBack, plate: look.buffStyle === "plate", light: look.gradient === "white" });
+const paintBuffs = (ctx, x, y, list, R, look) => drawBuffsRow(ctx, x, y, R.w, list, R.s, { gap: R.gap, pad: R.pad, panel: look.buffBack, plate: look.buffStyle === "plate", skin: look.gradient });
+/** Where a row of width rw sits against a panel at left with width pw (look.buffAlign). */
+export const alignX = (align, left, pw, rw) => (align === "left" ? left : align === "right" ? left + pw - rw : left + (pw - rw) / 2);
 
 /** Draws the panel element el at its layout entry L ({ box, parts } in px). */
 export function drawVitalsPanel(ctx, el, L, H, values) {
@@ -71,10 +74,10 @@ export function drawVitalsPanel(ctx, el, L, H, values) {
     ctx.save(); ctx.translate(Math.round(left), Math.round(top)); ctx.scale(u, u);
     drawBackdrop(ctx, { x: 0, y: 0, w: A.w, h: A.h }, look, 1);
     for (const q of A.blocks) drawBlock(ctx, q, look, el.parts?.bar?.style ?? "game", values);
-    if (A.grid) drawGrid(ctx, A.grid.x, A.grid.y, A.grid, (id) => ({ label: DETAIL_LABEL[id], value: values.info?.[id] }), { labels: el.info?.labels !== false, solid: look.gradient !== "off", light: look.gradient === "white" });
+    if (A.grid) drawGrid(ctx, A.grid.x, A.grid.y, A.grid, (id) => ({ label: DETAIL_LABEL[id], value: values.info?.[id] }), { labels: el.info?.labels !== false, solid: look.gradient !== "off", light: skinOf(look.gradient).light });
     ctx.restore();
     drawn = true;
-    if (R && !alone) paintBuffs(ctx, Math.round(Math.max(0, Math.min(W - R.w, left + (w * u - R.w) / 2))), Math.round(above ? top - between - R.h : top + height + between), list, R, look);
+    if (R && !alone) paintBuffs(ctx, Math.round(Math.max(0, Math.min(W - R.w, alignX(look.buffAlign, left, w * u, R.w)))), Math.round(above ? top - between - R.h : top + height + between), list, R, look);
   }
   if (!R || (drawn && !alone)) return;
   if (P.buffs) { const [x, y, boxW] = P.buffs; paintBuffs(ctx, Math.round(x + (boxW - R.w) / 2), Math.round(y), list, R, look); }

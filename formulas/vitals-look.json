@@ -1,9 +1,10 @@
 {
   "note": "Options of the vitals panel look (element.look.*), see docs/OVERLAY-LOOK.md. Sizes keep 2 decimals. Presets are full option sets; picking one writes all its fields and sets preset to its id, editing a field sets preset to custom.",
-  "defaults": { "preset": "game", "frame": true, "outline": true, "gradient": "panel", "labelPos": "above", "valuePos": "above", "percentPos": "hidden", "labelSize": 1, "valueSize": 1, "barHeight": 1, "gap": 1, "stripes": "soft", "rowPad": 0, "colPad": 10, "buffSize": 1.35, "buffGap": 5, "buffPad": 5, "buffStyle": "plate", "buffBack": true },
+  "defaults": { "preset": "game", "frame": true, "outline": true, "gradient": "panel", "labelPos": "above", "valuePos": "above", "percentPos": "hidden", "labelSize": 1, "valueSize": 1, "barHeight": 1, "gap": 1, "stripes": "soft", "rowPad": 0, "colPad": 10, "buffSize": 1.35, "buffGap": 5, "buffPad": 5, "buffStyle": "plate", "buffBack": true, "markColor": "", "buffAlign": "center" },
   "enums": {
     "preset": [ "game", "white", "compact", "minimal", "top-strip", "outline-only", "custom" ],
-    "gradient": [ "off", "panel", "top", "white" ],
+    "gradient": [ "off", "panel", "top", "white", "window", "minimap", "wood", "parchment", "lime", "rose", "dusk" ],
+    "buffAlign": [ "left", "center", "right" ],
     "labelPos": [ "above", "inside-left", "inside-center", "inside-right", "beside", "hidden" ],
     "valuePos": [ "above", "inside-left", "inside-center", "inside-right", "beside", "hidden" ],
     "percentPos": [ "above", "inside-left", "inside-center", "inside-right", "beside", "hidden" ],
@@ -40,7 +41,9 @@
     "buffGap": "Buff spacing",
     "buffPad": "Buff padding",
     "buffStyle": "Buff icons",
-    "buffBack": "Buff background"
+    "buffBack": "Buff background",
+    "markColor": "EXP 10 % mark colour",
+    "buffAlign": "Buffs line up"
   },
   "presets": {
     "game": { "frame": true, "outline": true, "gradient": "panel", "labelPos": "above", "valuePos": "above", "percentPos": "hidden", "labelSize": 1, "valueSize": 1, "barHeight": 1, "gap": 1, "stripes": "soft", "rowPad": 0, "colPad": 10, "buffSize": 1.35, "buffGap": 5, "buffPad": 5, "buffStyle": "plate", "buffBack": true },

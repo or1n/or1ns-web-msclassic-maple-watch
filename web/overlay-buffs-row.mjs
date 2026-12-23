@@ -28,9 +28,9 @@ let DIGITS = null; if (typeof fetch === "function") fetch("/data/game/countdown-
 const SLOT = typeof Image === "function" ? Object.assign(new Image(), { src: "/data/sprites/ui/BuffIcon/IconBase/0.png" }) : null;
 
 /** Draws buffs [{ img, left }] with the panel at (x, y); returns the layout. */
-export function drawBuffsRow(ctx, x, y, w, buffs, s, { panel = true, light = false, plate = true, gap = undefined, pad = undefined } = {}) {
+export function drawBuffsRow(ctx, x, y, w, buffs, s, { panel = true, skin = "panel", plate = true, gap = undefined, pad = undefined } = {}) {
   const L = layoutBuffsRow(buffs.length, w, s, gap, pad), u = s / 32, pv = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
-  if (panel) drawPanel(ctx, { x, y, w, h: L.h }, Math.max(1, Math.round(s / 32)), light);
+  if (panel) drawPanel(ctx, { x, y, w, h: L.h }, Math.max(1, Math.round(s / 32)), skin);
   buffs.forEach((b, i) => {
     const sl = L.slots[i], bx = x + sl.x, by = y + sl.y;
     if (plate && SLOT?.complete && SLOT.naturalWidth) drawSprite(ctx, SLOT, bx, by, s, s);

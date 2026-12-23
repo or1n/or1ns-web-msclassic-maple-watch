@@ -3,6 +3,7 @@
 //   maple the shared Maple UI look (shared/design maple tokens: dark groove, tan line) with a flat fill
 //   plain a simple gauge.  MWatch/Services/Aura/AuraRender.cs (Bar) follows the same steps.
 import { drawPixels, drawSprite, fillSnapped } from "./overlay-pixel.mjs";
+import { OP_STYLES, barOps, skinOf } from "../formulas/vitals-skins.mjs";
 
 const GAUGE = "/data/sprites/hud/gauge/", KINDS = ["hp", "mp", "exp"];
 const FILL = { hp: "#e2483f", mp: "#3f7fe2", exp: "#e2c13f" };
@@ -33,12 +34,13 @@ export function vertical(ctx, r, stops) {
   if (!g) return stops[0];
   stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); return g;
 }
-/** The solid panel behind the buffs row: the status bar's dark gradient (fully opaque: the game's panel.png itself is see-through), light rim, one dark outline. */
-export function drawPanel(ctx, r, k, light = false) {
+/** The solid panel behind the buffs row in a background skin (fully opaque: the game's panel.png itself is see-through), light rim, one dark outline. */
+export function drawPanel(ctx, r, k, gradient = "panel") {
+  const skin = skinOf(gradient === "top" ? "panel" : gradient);
   ctx.save();
-  ctx.fillStyle = vertical(ctx, r, light ? WHITE.stops : PANEL_STOPS); ctx.beginPath(); ctx.roundRect(r.x + k, r.y + k, r.w - 2 * k, r.h - 2 * k, 4 * k); ctx.fill();
-  ctx.lineWidth = k; ctx.strokeStyle = light ? WHITE.rim : "#c0c4c8"; ctx.beginPath(); ctx.roundRect(r.x + k * 1.5, r.y + k * 1.5, r.w - 3 * k, r.h - 3 * k, 4 * k); ctx.stroke();
-  ctx.strokeStyle = light ? WHITE.outline : "#14161a"; ctx.beginPath(); ctx.roundRect(r.x + k / 2, r.y + k / 2, r.w - k, r.h - k, 5 * k); ctx.stroke(); ctx.restore();
+  ctx.fillStyle = vertical(ctx, r, skin.stops); ctx.beginPath(); ctx.roundRect(r.x + k, r.y + k, r.w - 2 * k, r.h - 2 * k, 4 * k); ctx.fill();
+  ctx.lineWidth = k; ctx.strokeStyle = skin.rim ?? "#c0c4c8"; ctx.beginPath(); ctx.roundRect(r.x + k * 1.5, r.y + k * 1.5, r.w - 3 * k, r.h - 3 * k, 4 * k); ctx.stroke();
+  ctx.strokeStyle = skin.outline; ctx.beginPath(); ctx.roundRect(r.x + k / 2, r.y + k / 2, r.w - k, r.h - k, 5 * k); ctx.stroke(); ctx.restore();
 }
 const TINT = new Map(), INKED = new Map();
 /** The HP / MP / EXP word picture repainted in one colour (cached): the game's letters are white, unreadable on the white background. */
@@ -64,28 +66,29 @@ export function drawNums(ctx, text, x, y, k, color = "#b4dc3c") {
 }
 /** Game bar metrics for a layout box of height h: k = whole-number sprite scale, pad = the panel margin kept INSIDE the box (2 sprite px), so the panel never leaves the box or the screen. The content is 34 k tall: pad, 13 k label row, 1 k gap, 16 k gauge, pad. Same maths as AuraRender.GameBar. */
 export const gameBarMetrics = (h) => { const k = Math.max(1, Math.round(h / 34)); return { k, pad: 2 * k }; };
-/** The 10 % marks over the gauge (x, y = its top-left): none | soft | line | notch | tick (over the filled part) | blocks (the whole gauge). docs/OVERLAY-LOOK.md. */
-export function drawStripes(ctx, gx, y, inner, s, filled, style) {
+/** The 10 % marks over the gauge (x, y = its top-left): none | soft | line | notch | tick (over the filled part) | blocks (the whole gauge).
+ * colour ("#rrggbb") paints them solid in that colour across the whole gauge; "" = the style's own shades. docs/OVERLAY-LOOK.md. */
+export function drawStripes(ctx, gx, y, inner, s, filled, style, colour = "") {
   const kind = style === true ? "soft" : style; if (!kind || kind === "none") return;
-  const mark = (colour, x, dy, w, h) => { ctx.fillStyle = colour; fillSnapped(ctx, x, y + dy * s, w * s, h * s); };
+  const mark = (own, x, dy, w, h) => { ctx.fillStyle = colour || own; fillSnapped(ctx, x, y + dy * s, w * s, h * s); };
   for (let n = 1; n < 10; n++) {
     const sx = gx + s + (inner * n) / 10;
     if (kind === "blocks") { mark("#0e101a", sx - s, 1, 2, 14); continue; }
-    if (sx - gx - s > filled) break;
+    if (!colour && sx - gx - s > filled) break;
     if (kind === "line") mark("rgba(0,0,0,0.45)", sx, 1, 1, 14);
     else if (kind === "notch") { mark("rgba(0,0,0,0.6)", sx, 1, 1, 4); mark("rgba(0,0,0,0.6)", sx, 11, 1, 4); }
     else if (kind === "tick") mark("rgba(255,255,255,0.55)", sx, 11, 1, 4);
-    else { mark("rgba(0,0,0,0.12)", sx, 1, 1, 14); mark("rgba(255,255,255,0.07)", sx + s, 1, 1, 14); }
+    else { mark("rgba(0,0,0,0.12)", sx, 1, 1, 14); if (!colour) mark("rgba(255,255,255,0.07)", sx + s, 1, 1, 14); }
   }
 }
 /** The gauge alone at (gx, y): gauge width gw, scale s: trough, fill cut at f, the 10 % marks (stripes style), the 3-slice frame on top. Height 16 s. */
-export function drawGauge(ctx, gx, y, gw, s, stat, f, stripes = "soft") {
+export function drawGauge(ctx, gx, y, gw, s, stat, f, stripes = "soft", markColour = "") {
   const fr = PICS[`frame-${stat}`], fl = PICS[`fill-${stat}`], fh = 16 * s, e = 4 * s, fw = fr.naturalWidth, inner = Math.max(0, gw - 2 * s), pv = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = "#0e101a"; fillSnapped(ctx, gx + s, y + s, inner, 14 * s);   // solid base under the game's trough picture
   if (ready(BACK)) drawPixels(ctx, BACK, 0, 1, 1, 14, gx + s, y + s, inner, 14 * s);
   const srcW = Math.round(fl.naturalWidth * f), dstW = inner * f;
   if (srcW > 0 && dstW > 0) drawPixels(ctx, fl, 0, 0, srcW, fl.naturalHeight, gx + s, y + s, dstW, 14 * s);
-  drawStripes(ctx, gx, y, inner, s, dstW, stripes);
+  drawStripes(ctx, gx, y, inner, s, dstW, stripes, markColour);
   drawPixels(ctx, fr, 0, 0, 4, 16, gx, y, e, fh); drawPixels(ctx, fr, 4, 0, fw - 8, 16, gx + e, y, Math.max(0, gw - 2 * e), fh); drawPixels(ctx, fr, fw - 4, 0, 4, 16, gx + gw - e, y, e, fh);
   ctx.imageSmoothingEnabled = pv;
 }
@@ -113,6 +116,10 @@ export function drawBar(ctx, b, stat, style, f, unit = 1, label = "") {
   if (style === "maple") {
     ctx.fillStyle = "#1b1d1e"; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.fillStyle = col; ctx.fillRect(b.x + line, b.y + line, Math.max(0, (b.w - 2 * line) * f), Math.max(0, b.h - 2 * line));
     ctx.lineWidth = line; ctx.strokeStyle = "#d9b98a"; ctx.strokeRect(b.x + line / 2, b.y + line / 2, b.w - line, b.h - line); return;
+  }
+  if (OP_STYLES.includes(style)) {
+    for (const [argb, x, y, w, h, r] of barOps(style, b, f, unit, stat)) { ctx.fillStyle = `rgba(${(argb >>> 16) & 255},${(argb >>> 8) & 255},${argb & 255},${(argb >>> 24) / 255})`; if (r > 0 && ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); ctx.fill(); } else ctx.fillRect(x, y, w, h); }
+    return;
   }
   ctx.fillStyle = "#141414"; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.fillStyle = col; ctx.fillRect(b.x, b.y, b.w * f, b.h);
 }

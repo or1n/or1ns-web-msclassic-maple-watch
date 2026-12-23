@@ -9,6 +9,7 @@ export const r2 = (n) => Math.round(n * 100) / 100;
 const bool = (v, d) => (typeof v === "boolean" ? v : d), pick = (v, list, d) => (list.includes(v) ? v : d);
 const size = (v, [lo, hi], d) => { const n = v === null || v === "" || typeof v === "boolean" ? NaN : Number(v); return Number.isFinite(n) ? r2(Math.min(hi, Math.max(lo, n))) : d; };
 // values stored before the six places and the stripe styles
+const HEX = /^#[0-9a-f]{6}$/i;
 const OLD_POS = { labelPos: { inside: "inside-left", left: "beside" }, valuePos: { inside: "inside-right", right: "beside" }, percentPos: { inside: "inside-right", top: "above" } };
 
 /** Old stored values (inside / left / right / top, stripes true / false) to the current ones; anything else is returned as it is. */
@@ -23,6 +24,7 @@ export function normalizeLook(raw) {
   const preset = pick(i.preset, E.preset, d.preset), base = { ...d, ...(DATA.presets[preset] || {}) }, out = /** @type {any} */ ({ preset });
   for (const k of LOOK_KEYS) {
     if (k === "preset") continue;
+    if (k === "markColor") { out[k] = typeof i[k] === "string" && (i[k] === "" || HEX.test(i[k])) ? i[k].toLowerCase() : base[k]; continue; }   // "" = the style's own marks
     out[k] = typeof d[k] === "boolean" ? bool(i[k], base[k]) : typeof d[k] === "number" ? size(i[k], R[k], base[k]) : pick(upgradeLookValue(k, i[k]), E[k], base[k]);
   }
   return /** @type {typeof DATA.defaults} */ (out);
