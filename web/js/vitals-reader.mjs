@@ -1,7 +1,8 @@
 import { padArea } from "/hub/js/pin-area.mjs";
-import { missingKeys, mergeBoxes, RESCAN_MS } from "/hub/js/vitals-missing.mjs";
+import { missingKeys, mergeBoxes, RESCAN_MS, GIVE_UP, searchEvery } from "/hub/js/vitals-missing.mjs";
 import { html, svg, nothing, draw, ref, sty } from "/shared/js/view.mjs";
 import { workerUrl } from "/shared/js/worker-url.mjs";
+import { toast } from "/shared/js/feedback.mjs";
 import { createTracker, short, duration } from "/formulas/exp.mjs";
 import { createCapture, ticker } from "/hub/js/capture.mjs";
 import { onFps } from "/hub/js/parse-rate-store.mjs";
@@ -16,7 +17,7 @@ const saved = load();
 const AREAS_KEY = "msclassic.vitals.areas.v1";
 const loadAreas = () => { try { const a = JSON.parse(localStorage.getItem(AREAS_KEY)); const ok = (r) => (r && r.w > 0.01 && r.h > 0.01 ? { x: +r.x, y: +r.y, w: +r.w, h: +r.h } : null); return { vitals: ok(a?.vitals), exp: ok(a?.exp) }; } catch { return { vitals: null, exp: null }; } };
 const saveAreas = () => { try { localStorage.setItem(AREAS_KEY, JSON.stringify(S.areas)); } catch { /* not kept */ } };
-const S = { expMisses: 0, pinFails: 0, fps: 5, areas: { vitals: null, exp: null }, pick: null, scanStep: 0, scanKey: "all", part: null, sharing: false, status: "Not sharing", ready: false, hp: null, mp: null, exp: null, boxes: null, tol: "strict", misses: 0, lastSeen: 0, windowMs: 0, sprites: true, scanMs: null, readMs: null, error: "", stats: null, series: [], lines: [] };
+const S = { empty: 0, expMisses: 0, pinFails: 0, fps: 5, areas: { vitals: null, exp: null }, pick: null, scanStep: 0, scanKey: "all", part: null, sharing: false, status: "Not sharing", ready: false, hp: null, mp: null, exp: null, boxes: null, tol: "strict", misses: 0, lastSeen: 0, windowMs: 0, sprites: true, scanMs: null, readMs: null, error: "", stats: null, series: [], lines: [] };
 S.areas = loadAreas();
 /** For looking at what the scanner sees (the lines it found), from the browser console: __vitals.lines */
 globalThis.__vitals = S;
@@ -43,7 +44,7 @@ function onWorker(e) {
   if (m.type === "scan") {
     S.scanMs = m.ms; S.lines = m.lines;
     if (S.scanKey === "all") {
-      if (m.vitals.hp || m.vitals.mp || m.vitals.exp) { S.boxes = mergeBoxes(S.boxes, m.boxes); S.tol = m.tolerance; S.misses = 0; apply(m.vitals); S.status = "Reading"; } else if (!S.boxes) { if (S.areas.vitals || S.areas.exp) S.pinFails++; S.status = "Looking for the status bar…"; }
+      if (m.vitals.hp || m.vitals.mp || m.vitals.exp) { S.boxes = mergeBoxes(S.boxes, m.boxes); S.tol = m.tolerance; S.misses = 0; S.empty = 0; apply(m.vitals); S.status = "Reading"; } else if (!S.boxes) { if (S.areas.vitals || S.areas.exp) S.pinFails++; S.status = "Looking for the status bar…"; if (++S.empty === GIVE_UP) gaveUp(); }
     } else {   // an HP and MP area and an EXP area: each is scanned on its own, then the finds are put together
       S.part = S.part || { boxes: {}, vitals: {} };
       for (const k of S.scanKey === "vitals" ? ["hp", "mp"] : ["exp"]) { if (m.boxes?.[k]) S.part.boxes[k] = m.boxes[k]; if (m.vitals?.[k]) S.part.vitals[k] = m.vitals[k]; }
@@ -59,6 +60,11 @@ function onWorker(e) {
     if (any) { S.misses = 0; apply(m.vitals); const t = Date.now(); if (t - lastPost >= 100) { lastPost = t; S.stats = tracker.stats(t); post(); } } else if (++S.misses >= 12) { S.boxes = null; S.status = "Lost the bar, looking again…"; }
   }
   const t = performance.now(); if (m.type === "read" && t - lastDraw < 250) return; lastDraw = t; render();   // the page redraws four times a second at most; the numbers go to the overlay on every read
+}
+/** Said once when the bar is not found: searching goes on, but seldom, so the page stays quick. */
+function gaveUp() {
+  toast("The status bar is not found in the shared window, so searching has slowed to every 15 s. Show the bar, or choose where it is.",
+    { tone: "warn", timeout: 0, action: { label: "Choose the area", run: () => { location.hash = "setup"; findAgain(); } } });
 }
 function apply(v) {
   const now = Date.now(); S.lastSeen = now;
@@ -82,7 +88,7 @@ function scanPlan(g) {
 function step() {
   if (!cap.active || !worker || !S.ready || busy) return;
   const now = performance.now();
-  if (!S.boxes && now - lastScan < 1500) return;
+  if (!S.boxes && now - lastScan < searchEvery(S.empty)) return;
   const g = cap.grab(grabFraction()); if (!g) return; lastGrab = g; busy = true; id++;
   // while something is still missing, the whole status bar is searched now and then: what was found keeps being read in between
   const again = S.boxes && missingKeys(S.boxes).length > 0 && now - lastScan >= RESCAN_MS;
@@ -106,7 +112,7 @@ function post() {
 // ---- actions
 /** The one screen share belongs to Maple Watch (the Buffs tab owns the picker); this reader only reads a copy of it. */
 export async function attachShare(stream) {
-  try { const sz = await cap.attach(stream, () => { S.sharing = false; S.status = "Sharing stopped"; S.boxes = null; render(); }); S.sharing = true; S.status = "Looking for the status bar…"; S.boxes = null; S.misses = 0; lastScan = 0; S.size = sz; }
+  try { const sz = await cap.attach(stream, () => { S.sharing = false; S.status = "Sharing stopped"; S.boxes = null; render(); }); S.sharing = true; S.status = "Looking for the status bar…"; S.boxes = null; S.misses = 0; S.empty = 0; lastScan = 0; S.size = sz; }
   catch (e) { S.error = "Could not read the share: " + e.message; }
   render();
 }
@@ -127,12 +133,12 @@ export const readCost = () => ({ readMs: typeof S.readMs === "number" && S.shari
 /** The rough areas the user pinned in Setup (fractions of the window, or null = automatic). The reader finds the exact part inside them. */
 export function setAreas(a) {
   const ok = (r) => (r && r.w > 0.01 && r.h > 0.01 ? { x: +r.x, y: +r.y, w: +r.w, h: +r.h } : null), n = { vitals: ok(a?.vitals), exp: ok(a?.exp) };
-  if (JSON.stringify(n) === JSON.stringify(S.areas)) return; S.areas = n; saveAreas(); S.boxes = null; S.misses = 0; S.pinFails = 0;
+  if (JSON.stringify(n) === JSON.stringify(S.areas)) return; S.areas = n; saveAreas(); S.boxes = null; S.misses = 0; S.pinFails = 0; S.empty = 0;
 }
 export function detachShare() { cap.stop(); S.sharing = false; S.boxes = null; S.status = "Not sharing"; post(); render(); }
 function stop() { H.requestStop(); }
 export function resetSession() { tracker.reset(); S.stats = tracker.stats(Date.now()); S.series = []; persist(); render(); }
-function findAgain() { S.boxes = null; S.misses = 0; S.scanStep = 0; S.part = null; lastScan = 0; S.status = "Looking for the status bar…"; render(); }
+function findAgain() { S.empty = 0; S.boxes = null; S.misses = 0; S.scanStep = 0; S.part = null; lastScan = 0; S.status = "Looking for the status bar…"; render(); }
 function popOut() { const w = window.open("/hub/vitals-overlay.html", "vitals-overlay", "popup,width=960,height=540"); if (!w) { S.error = "The pop-up was blocked. Allow pop-ups for this page."; render(); } }
 function csv() {
   const rows = ["seconds,gained_exp"].concat(tracker.snapshot().samples.map((p, i, a) => `${Math.round((p.t - a[0].t) / 1000)},${p.g}`));

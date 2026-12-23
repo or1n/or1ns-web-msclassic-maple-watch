@@ -9,3 +9,9 @@ test("EXP missing after HP and MP were found is reported, and a later scan adds 
   assert.deepEqual(missingKeys(next), []);
   assert.equal(next.hp.box, 1);
 });
+
+test("the search slows down once it keeps finding nothing", async () => {
+  const { searchEvery, GIVE_UP } = await import("./vitals-missing.mjs");
+  assert.equal(searchEvery(0), 1500);
+  assert.equal(searchEvery(GIVE_UP), 15000);
+});
