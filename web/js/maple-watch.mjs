@@ -30,6 +30,7 @@ import { mountSessions } from "/hub/js/sessions-panel.mjs";
 import { mountHotkeys, hotkeyKeys } from "/hub/js/hotkeys-panel.mjs";
 import { wheelNumbers } from "/shared/js/number-field.mjs";
 import { statusOf, leftOf } from "/hub/js/br-digits.mjs";
+import { realDur } from "/hub/js/br-events.mjs";
 import { indexMaps, matchMap, createMapClock } from "/formulas/map-name.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -162,7 +163,7 @@ const overlayDeps = {
   shortcuts: { get: () => ({ ...hotkeyKeys() }), set: (k) => shortcutsCard.restore(k) }, redrawBuffs: drawBuffs,
   profile: PROFILE_ID, sessions, hpmp, monitor, brCore, setBuffAlerts, readCost, lastRead: readRecords, buffReads,
   reading: () => lastReading,
-  liveBuffs: () => (fullFrame() ? brCore.preset().buffs.flatMap((buff, i) => (statusOf[i]?.cls === "on" ? [{ buff, left: leftOf(i) ?? NaN }] : [])) : null),
+  liveBuffs: () => (fullFrame() ? brCore.preset().buffs.flatMap((buff, i) => (statusOf[i]?.cls === "on" ? [{ buff, left: leftOf(i) ?? NaN, duration: realDur(buff) }] : [])) : null),
   grab: () => { const c = fullFrame(); return c ? { source: c, w: c.width, h: c.height } : null; },
   shareState: () => !!fullFrame(), askShare: () => shareBus.ask.share(),
   mapRead: () => ({ name: mapReader.current?.name || (clock.current != null ? mapNames.get(clock.current) || "" : "") }),

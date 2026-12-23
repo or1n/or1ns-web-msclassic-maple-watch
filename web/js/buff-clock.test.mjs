@@ -24,3 +24,9 @@ test("only in the last seconds is a short absence forgiven", () => {
   assert.equal(goneAfter(9), 1500); assert.equal(goneAfter(40), 0); assert.equal(goneAfter(null), 0);
   assert.equal(sayLeft(9.4), "~9 s"); assert.equal(sayLeft(125), "~2 min");
 });
+
+test("when the minute number steps down the time is known to the second", () => {
+  let c = clockStep(null, { mins: 2 }, 220, 0);
+  c = clockStep(c, { mins: 2 }, 220, 10000); c = clockStep(c, { mins: 1 }, 220, 30000);
+  assert.equal(Math.round(clockLeft(c, 30000)), 119);
+});

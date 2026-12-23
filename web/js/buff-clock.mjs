@@ -11,7 +11,13 @@ export const clockLeft = (clock, now) => (clock?.endAt ? Math.max(0, (clock.endA
 
 /** One look. reading = { secs } | { mins } | null; duration = the buff's full length (a longer reading is impossible). Returns the new clock. */
 export function clockStep(clock, reading, duration, now) {
-  const c = clock ?? { endAt: 0, pend: null }, r = range(reading);
+  const c = clock ?? { endAt: 0, pend: null }, r = range(reading), before = c.mins ?? null, mins = reading?.mins ?? null;
+  // the minute number just stepped down: exactly that many minutes and 59 s are left
+  if (mins != null && before === mins + 1) return { endAt: now + (mins * 60 + 59) * 1000, pend: null, mins };
+  const out = step(c, r, reading, duration, now);
+  return mins != null ? { ...out, mins } : out;
+}
+function step(c, r, reading, duration, now) {
   if (!r || (duration && r[0] > duration + KEEP)) return c;
   const [lo, hi] = r, exact = lo === hi, read = exact ? lo : Math.min(duration || hi, lo + 30);
   if (!c.endAt) return { endAt: now + read * 1000, pend: null };

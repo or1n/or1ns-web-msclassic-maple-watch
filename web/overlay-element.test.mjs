@@ -109,3 +109,9 @@ test("the buff row's lines are one game pixel thick, like the panel's, whatever 
   drawBuffsRow(ctx, 0, 0, 300, [{ left: NaN }], 96, { skin: "window", unit: 0.5 });
   assert.ok(widths.length > 0 && widths.every((w) => w === 0.5), String(widths));
 });
+
+test("the grey shade grows with the time gone, and the number shown follows the game", async () => {
+  const { shadeIndex, timeShown } = await import("./overlay-buffs-row.mjs");
+  assert.deepEqual([shadeIndex(100, 100), shadeIndex(50, 100), shadeIndex(1, 100), shadeIndex(NaN, 100), shadeIndex(30, 0)], [15, 8, 0, null, null]);
+  assert.deepEqual(timeShown(171), { kind: "min", value: 2 }); assert.deepEqual(timeShown(28.4), { kind: "sec", value: 29 }); assert.equal(timeShown(3), null);
+});
