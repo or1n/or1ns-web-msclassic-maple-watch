@@ -24,7 +24,8 @@ export function normalizeLook(raw) {
   const preset = pick(i.preset, E.preset, d.preset), base = { ...d, ...(DATA.presets[preset] || {}) }, out = /** @type {any} */ ({ preset });
   for (const k of LOOK_KEYS) {
     if (k === "preset") continue;
-    if (k === "markColor") { out[k] = typeof i[k] === "string" && (i[k] === "" || HEX.test(i[k])) ? i[k].toLowerCase() : base[k]; continue; }   // "" = the style's own marks
+    if (k === "percentSize") { out[k] = size(i[k], R[k], out.valueSize); continue; }   // follows the value size until it is set
+    if (k === "markColor" || k === "valueColor" || k === "percentColor") { out[k] = typeof i[k] === "string" && (i[k] === "" || HEX.test(i[k])) ? i[k].toLowerCase() : base[k]; continue; }   // "" = the style's own marks
     out[k] = typeof d[k] === "boolean" ? bool(i[k], base[k]) : typeof d[k] === "number" ? size(i[k], R[k], base[k]) : pick(upgradeLookValue(k, i[k]), E[k], base[k]);
   }
   return /** @type {typeof DATA.defaults} */ (out);
@@ -41,7 +42,7 @@ const ORDER = ["label", "value", "percent"];
  */
 export function layoutBlock(look, { w, k, labelW = 0, valueW = 0, percentW = 0 }) {
   const gap = look.gap * k, pad = look.frame || look.outline || look.gradient !== "off" ? 2 * k : 0, padX = pad + (look.barPadX ?? 0) * k, padY = pad + (look.barPadY ?? 0) * k, gh = GAUGE_H * k * look.barHeight;
-  const raw = { label: [labelW, LABEL_H * k, look.labelSize], value: [valueW, VALUE_H * k, look.valueSize], percent: [percentW, VALUE_H * k, look.valueSize] };
+  const raw = { label: [labelW, LABEL_H * k, look.labelSize], value: [valueW, VALUE_H * k, look.valueSize], percent: [percentW, VALUE_H * k, look.percentSize ?? look.valueSize] };
   const items = ORDER.map((n) => { const [iw, ih, s] = raw[n], pos = look[`${n}Pos`]; return pos !== "hidden" && iw > 0 ? { n, pos, s, w: iw * s, h: ih * s } : null; }).filter(Boolean);
   const at = (pos) => items.filter((i) => i.pos === pos), span = (list, g) => list.reduce((a, i) => a + i.w, 0) + Math.max(0, list.length - 1) * g;
   const above = at("above"), topH = Math.max(0, ...above.map((i) => i.h)), beside = at("beside");

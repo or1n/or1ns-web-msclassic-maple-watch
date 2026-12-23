@@ -38,11 +38,17 @@ export function panelContent(el) {
   return { stats: STATS.filter((k) => sh[k]), rows: sh.details ? [...(el.details ?? [])] : [], map: !!sh.map, buffs: !!sh.buffs };
 }
 
+/** The value beside a bar: "[cur/max]"; EXP "[number]", or "number[percent]" when the percent is not shown on its own (as the game writes it). */
+export function valueText(stat, raw, f, percentHidden) {
+  if (!raw || raw === "-") return "";
+  if (raw.includes("%")) return percentHidden ? `[${raw}]` : "";
+  return stat === "exp" && percentHidden ? `${raw}[${(f * 100).toFixed(2)}%]` : `[${raw}]`;
+}
+
 /** One HP / MP / EXP block in box q (game px), in the element's look and bar style. */
 function drawBlock(ctx, q, look, style, values) {
   const f = Math.min(1, Math.max(0, Number(values[`${q.stat}Pct`] ?? 1) || 0)), raw = tight(values[`${q.stat}Text`]);
-  // EXP's value is its percent: never draw both
-  const texts = { value: raw && raw !== "-" && !(look.percentPos !== "hidden" && !raw.includes("/")) ? `[${raw}]` : "", percent: `${q.stat === "exp" ? (f * 100).toFixed(2) : Math.round(f * 100)}%` };
+  const texts = { value: valueText(q.stat, raw, f, look.percentPos === "hidden"), percent: `${q.stat === "exp" ? (f * 100).toFixed(2) : Math.round(f * 100)}%` };
   if (!drawVitalsBar(ctx, q, q.stat, f, look, texts, { backdrop: false, barStyle: style })) drawBar(ctx, q, q.stat, style === "game" ? "plain" : style, f, 1);
 }
 

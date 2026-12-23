@@ -66,7 +66,11 @@ export function styleCard(k) {
 export function textCard(k) {
   const t = tools(k);
   return html`${t.seg("Name (HP / MP / EXP)", "labelPos", icons(PLACE), true)}${t.seg("Value (current / max)", "valuePos", icons(PLACE), true)}${t.seg("Percent", "percentPos", icons(PLACE), true)}
-    <div class="ui-fieldgrid ui-fieldgrid--3">${t.num("Name size", "labelSize", 0.5, 3, "x")}${t.num("Value size", "valueSize", 0.5, 3, "x")}</div>
+    <div class="ui-fieldgrid ui-fieldgrid--3">${t.num("Name size", "labelSize", 0.5, 5, "x")}${t.num("Value size", "valueSize", 0.5, 5, "x")}${t.num("Percent size", "percentSize", 0.5, 5, "x")}</div>
+    ${t.seg("Number font", "textFont", [{ value: "bar", title: "The digits of the game's status bar", text: "Game" }, { value: "game", title: "The game's UI font: smooth at any size", text: "Smooth" }, { value: "pixel", title: "The game's small gauge digits", text: "Small" }])}
+    ${swatchField({ label: "Value colour (first: as the game)", value: t.look.valueColor, swatches: MARKS, onChange: (v) => t.set({ valueColor: v }) })}
+    ${swatchField({ label: "Percent colour (first: as the game)", value: t.look.percentColor, swatches: MARKS, onChange: (v) => t.set({ percentColor: v }) })}
+    <div class="ui-segfield"><span class="ui-segfield__label">Value and percent</span><div class="ui-fieldgrid ui-fieldgrid--4">${t.chk("Brackets [ ]", "brackets")}${t.chk("Outline", "textOutline")}${t.chk("Shadow", "textShadow")}${t.chk("Glow", "textGlow")}</div></div>
     <span class="ui-segfield__label">Letter spacing (px)</span>
     <div class="ui-fieldgrid ui-fieldgrid--4">${t.num("Name", "labelTrack", -1, 12)}${t.num("Value", "valueTrack", -1, 12)}${t.num("Percent", "percentTrack", -1, 12)}${t.num("Details", "detailTrack", -1, 12)}</div>`;
 }

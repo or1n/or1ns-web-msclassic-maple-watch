@@ -27,10 +27,10 @@ export function timeCells(left, data) {
   return { kind, cells, outline: [...ring] };
 }
 
-const UI = "/data/sprites/ui/", pic = (u) => (typeof Image === "function" ? Object.assign(new Image(), { src: UI + u }) : null);
-const SLOT = pic("BuffIcon/IconBase/0.png");
+const pic = (u) => (typeof Image === "function" ? Object.assign(new Image(), { src: "/data/sprites/" + u }) : null);
+const SLOT = pic("ui/BuffIcon/IconBase/0.png");
 // the game's own pictures: the grey shade over a running buff (16 steps) and the small white numbers it writes whole minutes with
-const SHADES = Array.from({ length: 16 }, (_, k) => pic(`SkillIcon/CoolTime/${k}.png`)), MINUTES = Array.from({ length: 10 }, (_, k) => pic(`Basic/ItemNo/${k}.png`));
+const SHADES = Array.from({ length: 16 }, (_, k) => pic(`ui/SkillIcon/CoolTime/${k}.png`)), MINUTES = Array.from({ length: 10 }, (_, k) => pic(`ui/Basic/ItemNo/${k}.png`));
 const ready = (i) => !!i?.complete && i.naturalWidth > 0;
 
 /** The shade picture for a buff: 0 covers the whole icon, 15 nothing; the covered part is the part of the time already gone. null = draw none. */
@@ -41,14 +41,26 @@ export function timeShown(left) {
   if (left >= 60) return { kind: "min", value: Math.min(9, Math.floor(left / 60)) };
   const value = Math.ceil(left); return value >= 5 && value <= 59 ? { kind: "sec", value } : null;
 }
-/** The seconds: large, yellow, dark edged, with a warm glow, centred on the icon; drawn as letters so it stays sharp at any size. */
+// The seconds are the game's own cooldown digits (cooldown-large: yellow, dark edge built in), set where the game sets them on its
+// 32 x 32 icon: neighbours overlap by 2 px, the number is centred, its top at row 10.
+const LARGE = pic("hud/fonts/cooldown-large.png"), GLYPHS = [[0, 10], [11, 8], [20, 9], [30, 9], [40, 10], [51, 10], [62, 10], [73, 10], [84, 10], [95, 10]];
+const PAINTED = new Map();
+/** Where each digit of value goes: [atlasX, width, x]. */
+export function secondsLayout(value) {
+  const g = [...String(value)].map((c) => GLYPHS[Number(c)]), total = g.reduce((a, [, w]) => a + w, 0) - 2 * (g.length - 1);
+  let x = Math.floor((32 - total) / 2);
+  return g.map(([ax, w]) => { const out = [ax, w, x]; x += w - 2; return out; });
+}
+/** The seconds on an icon at (x, y) of size s. */
 export function drawSeconds(ctx, value, x, y, s) {
-  const k = ctx.getTransform?.()?.a || 1, cx = x + s / 2, cy = y + s * 0.53, text = String(value);
-  ctx.save(); ctx.font = `900 ${s * 0.56}px "MapleUI", "Noto Sans KR", "Segoe UI", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
-  ctx.shadowColor = "rgba(255, 190, 0, 0.9)"; ctx.shadowBlur = s * 0.16 * k; ctx.lineWidth = s * 0.13; ctx.strokeStyle = "#14100a"; ctx.strokeText(text, cx, cy);
-  ctx.shadowColor = "rgba(0, 0, 0, 0.75)"; ctx.shadowBlur = s * 0.08 * k; ctx.shadowOffsetY = s * 0.05 * k; ctx.strokeText(text, cx, cy);
-  ctx.shadowColor = "transparent"; const g = ctx.createLinearGradient?.(0, cy - s * 0.25, 0, cy + s * 0.25); if (g) { g.addColorStop(0, "#fff7a8"); g.addColorStop(1, "#f2c518"); }
-  ctx.fillStyle = g ?? "#f7dc3c"; ctx.fillText(text, cx, cy); ctx.restore();
+  let c = PAINTED.get(value);
+  if (!c) {
+    if (!ready(LARGE)) return;
+    c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d");
+    for (const [ax, w, at] of secondsLayout(value)) g.drawImage(LARGE, ax, 0, w, 13, at, 10, w, 13);
+    PAINTED.set(value, c);
+  }
+  drawSprite(ctx, c, x, y, s, s);
 }
 
 /** An item picture fills its whole square, a skill icon is drawn for the slot: in the shadow slot an item is made smaller to fit. */

@@ -1,7 +1,8 @@
 {
   "note": "Options of the vitals panel look (element.look.*), see docs/OVERLAY-LOOK.md. Sizes keep 2 decimals. Presets are full option sets; picking one writes all its fields and sets preset to its id, editing a field sets preset to custom.",
-  "defaults": { "preset": "game", "frame": true, "outline": true, "gradient": "panel", "labelPos": "above", "valuePos": "above", "percentPos": "hidden", "labelSize": 1, "valueSize": 1, "barHeight": 1, "gap": 1, "stripes": "soft", "rowPad": 0, "colPad": 10, "buffSize": 1.35, "buffGap": 5, "buffPad": 5, "buffStyle": "plate", "buffBack": true, "markColor": "", "buffAlign": "center", "barPadX": 4, "barPadY": 3, "cellPadX": 4, "cellPadY": 2, "labelTrack": 0, "valueTrack": 0, "percentTrack": 0, "detailTrack": 0, "buffPadX": 3, "buffPadY": 3, "corners": "round", "buffDistance": 11, "boxVitals": true, "boxDetails": true, "boxBuffs": true },
+  "defaults": { "textFont": "bar", "valueColor": "", "percentColor": "", "brackets": true, "textOutline": true, "textShadow": false, "textGlow": false, "preset": "game", "frame": true, "outline": true, "gradient": "panel", "labelPos": "above", "valuePos": "above", "percentPos": "hidden", "labelSize": 1, "valueSize": 1, "percentSize": 1, "barHeight": 1, "gap": 1, "stripes": "soft", "rowPad": 0, "colPad": 10, "buffSize": 1.35, "buffGap": 5, "buffPad": 5, "buffStyle": "plate", "buffBack": true, "markColor": "", "buffAlign": "center", "barPadX": 4, "barPadY": 3, "cellPadX": 4, "cellPadY": 2, "labelTrack": 0, "valueTrack": 0, "percentTrack": 0, "detailTrack": 0, "buffPadX": 3, "buffPadY": 3, "corners": "round", "buffDistance": 11, "boxVitals": true, "boxDetails": true, "boxBuffs": true },
   "enums": {
+    "textFont": [ "bar", "game", "pixel" ],
     "preset": [ "game", "white", "compact", "minimal", "top-strip", "outline-only", "custom" ],
     "gradient": [ "off", "panel", "top", "white", "window", "minimap", "wood", "parchment", "lime", "rose", "dusk", "inventory", "equip", "stats", "options", "keyboard", "shop", "notice", "special", "beauty", "scroll", "book", "sticky", "tooltip", "wooden" ],
     "buffAlign": [ "left", "center", "right" ],
@@ -13,6 +14,7 @@
     "buffStyle": [ "plate", "icon" ]
   },
   "ranges": {
+    "percentSize": [ 0.5, 5 ],
     "labelSize": [ 0.5, 5 ],
     "valueSize": [ 0.5, 5 ],
     "barHeight": [ 0.5, 6 ],
@@ -35,6 +37,14 @@
     "buffPad": [ 0, 100 ]
   },
   "labels": {
+    "textFont": "Number font",
+    "valueColor": "Value colour",
+    "percentColor": "Percent colour",
+    "percentSize": "Percent size",
+    "brackets": "Brackets [ ]",
+    "textOutline": "Outline",
+    "textShadow": "Shadow",
+    "textGlow": "Glow",
     "preset": { "game": "MapleStory (game look)", "white": "MapleStory (white UI)", "compact": "Compact", "minimal": "Minimal", "top-strip": "Top strip", "outline-only": "Outline only", "custom": "Custom" },
     "frame": "Frame",
     "outline": "Outline",

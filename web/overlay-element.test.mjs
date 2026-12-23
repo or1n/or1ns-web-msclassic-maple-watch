@@ -115,3 +115,26 @@ test("the grey shade grows with the time gone, and the number shown follows the 
   assert.deepEqual([shadeIndex(100, 100), shadeIndex(50, 100), shadeIndex(1, 100), shadeIndex(NaN, 100), shadeIndex(30, 0)], [15, 8, 0, null, null]);
   assert.deepEqual(timeShown(171), { kind: "min", value: 2 }); assert.deepEqual(timeShown(28.4), { kind: "sec", value: 29 }); assert.equal(timeShown(3), null);
 });
+
+test("EXP shows its number like HP and MP", async () => {
+  const { valueText } = await import("./overlay-panel.mjs");
+  assert.equal(valueText("exp", "1372", 0.0018, false), "[1372]");
+  assert.equal(valueText("exp", "1372", 0.0018, true), "1372[0.18%]");
+  assert.equal(valueText("exp", "0.18%", 0.0018, false), "");
+  assert.equal(valueText("hp", "5/9", 0.5, true), "[5/9]");
+});
+
+test("brackets off leaves the signs out of a value", async () => {
+  const { valueRuns } = await import("./overlay-bar-text.mjs");
+  assert.deepEqual(valueRuns("[5/9]", false).map((r) => r.text), ["5/9"]);
+  assert.deepEqual(valueRuns("1372[0.18%]", false).map((r) => r.text), ["1372", "0.18%"]);
+  assert.deepEqual(valueRuns("1372[0.18%]", true).map((r) => r.text), ["1372", "[0.18%]"]);
+});
+
+test("seconds sit where the game puts them", async () => {
+  const { secondsLayout } = await import("./overlay-buffs-row.mjs");
+  assert.deepEqual(secondsLayout(5).map((g) => g[2]), [11]);
+  assert.deepEqual(secondsLayout(22).map((g) => g[2]), [8, 15]);
+  assert.deepEqual(secondsLayout(10).map((g) => g[2]), [8, 14]);
+  assert.deepEqual(secondsLayout(59).map((g) => g[2]), [7, 15]);
+});
