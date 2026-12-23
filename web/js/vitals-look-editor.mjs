@@ -78,7 +78,7 @@ export function textCard(k) {
 export function barsCard(k) {
   const t = tools(k), w = t.e.parts.bar?.w;
   return html`<div class="ui-fieldgrid ui-fieldgrid--3">${fieldRow({ label: "Panel width", value: typeof w === "number" ? Math.round(w * 10) / 10 : 20, def: 20, min: 5, max: 100, step: 0.1, unit: "%", id: `e-${t.e.id}-bar-w`, onChange: (v) => k.setAt("parts.bar.w", v) })}
-    ${t.num("Bar height", "barHeight", 0.5, 3, "x")}${t.num("Gap", "gap", 0, 8, "px")}${t.e.show?.details || t.e.show?.map ? html`${t.num("Row pad", "rowPad", 0, 12, "px")}${t.num("Column pad", "colPad", 0, 40, "px")}` : ""}</div>`;
+    ${t.num("Bar height", "barHeight", 0.5, 3, "x")}${t.num("Gap", "gap", 0, 8, "px")}${t.e.show?.details || t.e.show?.map ? html`${t.num("Vitals to details", "sectionGap", -2, 60, "px")}${t.num("Row pad", "rowPad", 0, 12, "px")}${t.num("Column pad", "colPad", 0, 40, "px")}` : ""}</div>`;
 }
 /** The buffs row. */
 export function buffsCard(k) {

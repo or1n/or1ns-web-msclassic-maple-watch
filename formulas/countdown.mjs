@@ -64,6 +64,31 @@ export function readMinutes(cells, prepared, minScore = 0.6) {
   return best && best.score >= minScore ? best : null;
 }
 
+const lumOf = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b;
+/** A digit picture of the game ({ w, h, rgba }) made ready to compare: the brightness of its solid pixels, centred and of length 1. */
+export function minuteGlyph(value, { w, h, rgba }) {
+  const at = [], v = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const q = (y * w + x) * 4; if (rgba[q + 3] > 128) { at.push([x, y]); v.push(lumOf(rgba[q], rgba[q + 1], rgba[q + 2])); } }
+  const mean = v.reduce((a, b) => a + b, 0) / v.length, d = v.map((x) => x - mean), len = Math.hypot(...d) || 1;
+  return { value, w, h, at, d: d.map((x) => x / len) };
+}
+/**
+ * The minutes by the game's own digit pictures (white at the top, light blue below, dark edge), which survive a blurred capture that a
+ * "white pixel" test misses. rgb = size x size x 3 of an icon with a little margin; the digit sits bottom left. { value, score } or null.
+ */
+export function readMinuteGlyphs(rgb, size, glyphs, minScore = 0.75) {
+  let best = null;
+  for (const g of glyphs) {
+    for (let y = Math.max(0, Math.floor(size / 2)); y + g.h <= size; y++) for (let x = 0; x <= 7 && x + g.w <= size; x++) {
+      let sum = 0, sq = 0, dot = 0;
+      for (let k = 0; k < g.at.length; k++) { const q = ((y + g.at[k][1]) * size + x + g.at[k][0]) * 3, l = lumOf(rgb[q], rgb[q + 1], rgb[q + 2]); sum += l; sq += l * l; dot += l * g.d[k]; }
+      const spread = Math.sqrt(Math.max(0, sq - (sum * sum) / g.at.length)), score = spread > 1 ? dot / spread : 0;
+      if (!best || score > best.score) best = { value: g.value, score };
+    }
+  }
+  return best && best.score >= minScore ? best : null;
+}
+
 /** What an icon says about the buff: seconds left, whole minutes left, or neither (up, with no digit shown). */
 export function readCountdown(cells, prepared) {
   const s = readSeconds(cells, prepared);

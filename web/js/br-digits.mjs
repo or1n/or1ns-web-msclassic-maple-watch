@@ -1,7 +1,7 @@
 // Maple Watch reader: digits, tracking, slots and casting (split from buff-reader.mjs).
 import "./br-match2.mjs";
 import { html, fresh, sty } from "/shared/js/view.mjs";
-import { prepare as prepareCountdown, readCountdown, cellsFromRgb, digitCells } from "/formulas/countdown.mjs";
+import { prepare as prepareCountdown, readCountdown, cellsFromRgb, digitCells, minuteGlyph, readMinuteGlyphs } from "/formulas/countdown.mjs";
 import { gameLooks, entryOf, gameBank } from "/hub/js/game-looks.mjs";
 import { isThisBuff } from "/formulas/buff-icons.mjs";
 import { capUrl, capsReady } from "/hub/overlay-render.mjs";
@@ -109,6 +109,13 @@ restoreFromHub();
 // They are read first; the glyphs learned on this PC below stay as the second way. Icons of 32 to 36 px (the game at its normal size).
 export let CDT = null;
 fetch("/data/game/countdown-digits.json").then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) CDT = prepareCountdown(j); }).catch(() => {});
+// the game's small minute digits as pictures (ui/Basic/ItemNo), for the captures where they are too soft for the pixel test
+let GLYPHS = [];
+Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => new Promise((res, rej) => {
+  const im = new Image();
+  im.onload = () => { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext("2d"); x.drawImage(im, 0, 0); res(minuteGlyph(n, { w: c.width, h: c.height, rgba: x.getImageData(0, 0, c.width, c.height).data })); };
+  im.onerror = rej; im.src = `/data/sprites/ui/Basic/ItemNo/${n}.png`;
+}))).then((all) => { GLYPHS = all; }).catch(() => {});
 function digReadGame(g, w) {
   if (!CDT || w < 32 || w > 36) return null;
   const off = Math.floor((w - 32) / 2), cells = new Array(1024);
@@ -117,7 +124,9 @@ function digReadGame(g, w) {
     cells[y * 32 + x] = { y: r > 150 && gr > 130 && bl < 140 && r - bl > 60 ? 1 : 0, d: (r + gr + bl) / 3 < 90 ? 1 : 0, w: r > 215 && gr > 215 && bl > 215 ? 1 : 0 };
   }
   const c = readCountdown(cells, CDT);
-  return c.kind === "seconds" ? { secs: c.seconds, s: c.score } : c.kind === "minutes" ? { mins: c.minutes, s: c.score } : null;
+  if (c.kind === "seconds") return { secs: c.seconds, s: c.score };
+  const m = readMinuteGlyphs(g, w, GLYPHS);
+  return m ? { mins: m.value, s: m.score } : c.kind === "minutes" ? { mins: c.minutes, s: c.score } : null;
 }
 // a hotkey shown as the game's own key picture (nearest neighbour, real game pixels), or the plain key name until the pictures are loaded
 export const capImg = (k) => { const n = k === " " ? "Space" : k, u = capUrl(n, 1); return u ? html`<img class="keycap" src=${u} alt=${n} title=${n}>` : html`<kbd>${n}</kbd>`; };

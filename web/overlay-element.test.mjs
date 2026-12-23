@@ -138,3 +138,10 @@ test("seconds sit where the game puts them", async () => {
   assert.deepEqual(secondsLayout(10).map((g) => g[2]), [8, 14]);
   assert.deepEqual(secondsLayout(59).map((g) => g[2]), [7, 15]);
 });
+
+test("the space between vitals and details is a setting, and may be negative", async () => {
+  const { layoutPanel } = await import("./overlay-panel.mjs"), { normalizeLook } = await import("../formulas/vitals-look.mjs");
+  const at = (sectionGap) => layoutPanel({ w: 400, look: normalizeLook({ sectionGap }), stats: ["hp"], rows: ["perhour"] });
+  assert.equal(at(10).grid.y - at(0).grid.y, 10);
+  assert.equal(at(-2).grid.y - at(0).grid.y, -2);
+});

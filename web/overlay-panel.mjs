@@ -20,11 +20,11 @@ export const panelScale = (H, scale = 1) => { const s = H / 1080 * scale; return
 export function layoutPanel({ w, avail = Infinity, look, stats = [], rows = [], map = false, order = "bars-first" }) {
   const inner = Math.max(0, w - 2 * PAD), n = stats.length, bh = n ? layoutBlock(look, { w: inner, k: 1, labelW: 1, valueW: 1, percentW: 1 }).h : 0;
   const G = layoutGrid({ rows, map, w: inner, rowPad: look.rowPad, colPad: look.colPad, padY: look.cellPadY }), stacked = n * bh + Math.max(0, n - 1) * look.gap;
-  const side = n > 1 && stacked + (G.h ? G.h + SECTION_GAP : 0) + 2 * PAD > avail && (inner - (n - 1) * 2 * look.gap) / n >= MIN_SIDE_W;
+  const between = look.sectionGap ?? SECTION_GAP, side = n > 1 && stacked + (G.h ? G.h + between : 0) + 2 * PAD > avail && (inner - (n - 1) * 2 * look.gap) / n >= MIN_SIDE_W;
   const barsH = n ? (side ? bh : stacked) : 0, bw = side ? (inner - (n - 1) * 2 * look.gap) / n : inner;
   const parts = [{ id: "bars", h: barsH }, { id: "grid", h: G.h }]; if (order === "details-first") parts.reverse();
   const at = {}; let y = PAD, any = false;
-  for (const { id, h } of parts) { if (!h) continue; if (any) y += SECTION_GAP; at[id] = y; y += h; any = true; }
+  for (const { id, h } of parts) { if (!h) continue; if (any) y += between; at[id] = y; y += h; any = true; }
   const blocks = stats.map((stat, i) => ({ stat, x: PAD + (side ? i * (bw + 2 * look.gap) : 0), y: (at.bars ?? 0) + (side ? 0 : i * (bh + look.gap)), w: bw, h: bh }));
   return { w, h: y + PAD, blocks, grid: G.h ? { ...G, x: PAD, y: at.grid } : null };
 }

@@ -10,6 +10,7 @@ import { postJson, rec, recordTick } from "./br-record.mjs";
 import { GONE_MS, NG, NH, NW, TPL, bandProbes, best, idAt, inDigits, lastSec, loadTemplates, nat, patchVar, pos, prepBand, prepTpl, seenAt, takeNative, upSince, was } from "./br-match.mjs";
 import { SIZES, digLearn, digRead, eliminate, followOn, followSure, recW, rememberSize, setStatus, sizeKey, readClock, leftOf } from "./br-digits.mjs";
 import { goneAfter, sayLeft } from "./buff-clock.mjs";
+import { otherSize } from "./br-size.mjs";
 import { countdownStep, recast } from "./br-ui.mjs";
 
 let busy = false;
@@ -129,6 +130,7 @@ function unchanged() {
   lastSig = sig; return same;
 }
 let lastFrameSeen = -1;
+const resized = {};   // when the recording's own size was last tried, per buff
 const slow = createSlowWatch({ limitMs: 150, times: 8, onSlow: (ms) => areaNotice(`Reading buffs takes ${ms} ms each time, which makes this page slow. Make the watch area smaller, or track fewer buffs.`) });
 let wasStopped = false;
 export async function tick() {
@@ -190,13 +192,19 @@ function checkBuff(b, i) {
       if (!b.tplW && !sizeTried[b.name]) { sizeTried[b.name] = Date.now(); if (raw[0].w <= NW && raw[0].w <= NH) b.tplW = raw[0].w; }
       if (!b.tplW && Date.now() - (sweepDone[b.name] || 0) < 30000) { setStatus(i, "grey", best[i] != null ? `not up · match ${Math.round(best[i] * 100)}%` : "not up"); return; }
       if (!b.tplW) { const r = findSize(b, raw); if (!r) { setStatus(i, "grey", `finding icon size… ${scan[b.name]?.w || ""} px`); return; } best[i] = r.s; if (!b.tplW) { setStatus(i, "grey", `not up · match ${Math.round(r.s * 100)}%`); return; } }
-      const tpls = b.tplW ? atSize(b.name, raw, b.tplW) : raw;
+      let tpls = b.tplW ? atSize(b.name, raw, b.tplW) : raw;
       if (tpls[0].w > NW || tpls[0].w > NH) { setStatus(i, "grey", "watched area smaller than the icon"); return; }
       // where it is: near the spot it was last seen (fast), else the whole area at most every 1.5 s
       const near = pos[i] || known[i]; let hit = near ? searchTpl(tpls, near, lastK[i] || 0) : null;
       // not where it was: first along the row the other buffs sit in (a new buff pushes the others sideways), then the whole area
       if ((!hit || hit.s < MATCH) && !near) { const r = rowSearch(tpls, i); if (r && r.s >= MATCH) hit = r; }
       if (!hit || hit.s < MATCH) { if (Date.now() - (lastSearch[i] || 0) >= 200 || !near) { lastSearch[i] = Date.now(); const r = rowSearch(tpls, i); hit = r && r.s >= MATCH ? r : searchTpl(tpls); } }
+      const other = otherSize({ found: !!hit && hit.s >= MATCH, tplW: b.tplW, recW: recW(b), fits: Math.min(NW, NH), triedAt: resized[i], now: Date.now() });
+      if (other) {
+        resized[i] = Date.now();
+        const at = atSize(b.name, raw, other), r = searchTpl(at);
+        if (r && r.s >= MATCH) { b.tplW = other; delete b.castW; save(); tpls = at; hit = r; }
+      }
       if (hit && hit.s >= MATCH && takenByBetter(i, hit)) hit = { ...hit, s: Math.min(hit.s, MATCH - .01) };
       if (hit) best[i] = hit.s;
       if (hit && hit.s >= MATCH) {
