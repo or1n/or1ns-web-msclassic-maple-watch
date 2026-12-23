@@ -13,4 +13,3 @@ logs/
 overlay.json
 *.pem
 *.key
-.claude/

@@ -1,3 +1,4 @@
+import { reading } from "/hub/js/reading-gate.mjs";
 import { padArea } from "/hub/js/pin-area.mjs";
 // Map reader (M11): the current map from the minimap panel in the shared game window picture. No game memory, no injection: pixels only.
 // The page's capture hands over the whole window once per tick (`getFrame`, e.g. capture.full()); this crops the top-left part, a worker finds
@@ -38,7 +39,7 @@ export function createMapReader({ getFrame, onChange = () => {}, intervalMs = MA
   }
 
   async function tick() {
-    if (busy || !worker || !ready) return; busy = true;
+    if (busy || !worker || !ready || !reading.on()) return; busy = true;
     try {
       const cv = getFrame(); if (!cv) { say("no picture yet"); return; }
       const R = region(cv), ctx = cv.getContext("2d", { willReadFrequently: true }) || null;

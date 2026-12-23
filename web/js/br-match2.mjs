@@ -1,6 +1,8 @@
 // Maple Watch reader: template search and checking buffs (split from buff-reader.mjs).
 import "./br-match.mjs";
-import { AREA as WATCHED, preset as presetNow } from "./br-core.mjs";
+import { AREA as WATCHED, preset as presetNow, areaNotice } from "./br-core.mjs";
+import { createSlowWatch } from "/shared/js/slow-watch.mjs";
+import { reading } from "./reading-gate.mjs";
 import { was as wasUp, pos as posNow, best as bestNow, seenAt as seenNow, NW as nativeW, NH as nativeH, lastSec as secsNow } from "./br-match.mjs";
 import { readRecord } from "/hub/js/last-read.mjs";
 import { $, SH, SRC, SW, banner, endAlert, frameAt, frameCount, frozenShown, lastSearch, preset, save, set_frozenShown, takeArea, useProc } from "./br-core.mjs";
@@ -127,7 +129,18 @@ function unchanged() {
   lastSig = sig; return same;
 }
 let lastFrameSeen = -1;
+const slow = createSlowWatch({ limitMs: 150, times: 8, onSlow: (ms) => areaNotice(`Reading buffs takes ${ms} ms each time, which makes this page slow. Make the watch area smaller, or track fewer buffs.`) });
+let wasStopped = false;
 export async function tick() {
+  if (busy) return;
+  if (!reading.on()) { wasStopped = true; return; }
+  // after a stop every buff that was up gets its grace time again, so starting does not sound old alerts
+  if (wasStopped) { wasStopped = false; const now = Date.now(); for (const k of Object.keys(was)) if (was[k]) seenAt[k] = now; }
+  const started = performance.now();
+  await look();
+  slow.note(performance.now() - started);
+}
+async function look() {
   if (busy) return;
   const t0 = performance.now(); perf.looks++;
   // no new frame from the capture (Chrome sends one only when the window changes): nothing to read at all

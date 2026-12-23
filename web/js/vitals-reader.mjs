@@ -3,6 +3,7 @@ import { missingKeys, mergeBoxes, RESCAN_MS, GIVE_UP, searchEvery } from "/hub/j
 import { html, svg, nothing, draw, ref, sty } from "/shared/js/view.mjs";
 import { workerUrl } from "/shared/js/worker-url.mjs";
 import { toast } from "/shared/js/feedback.mjs";
+import { reading } from "./reading-gate.mjs";
 import { createTracker, short, duration } from "/formulas/exp.mjs";
 import { createCapture, ticker } from "/hub/js/capture.mjs";
 import { onFps } from "/hub/js/parse-rate-store.mjs";
@@ -86,7 +87,7 @@ function scanPlan(g) {
   return { key: "all", region: regionOf(A.vitals || A.exp, g) };
 }
 function step() {
-  if (!cap.active || !worker || !S.ready || busy) return;
+  if (!cap.active || !worker || !S.ready || busy || !reading.on()) return;
   const now = performance.now();
   if (!S.boxes && now - lastScan < searchEvery(S.empty)) return;
   const g = cap.grab(grabFraction()); if (!g) return; lastGrab = g; busy = true; id++;
@@ -97,7 +98,8 @@ function step() {
 }
 function everySecond() {
   S.stats = tracker.stats(Date.now()); S.series = tracker.series(160);
-  if (S.exp && Date.now() - S.lastSeen > 5000 && cap.active) S.status = "No reading for 5 s (is the status bar visible?)";
+  if (cap.active && !reading.on()) S.status = "Reading is stopped: press Play in Setup";
+  else if (S.exp && Date.now() - S.lastSeen > 5000 && cap.active) S.status = "No reading for 5 s (is the status bar visible?)";
   if (Date.now() - lastPost > 900) { lastPost = Date.now(); post(); }
   H.onReading({ hp: S.hp, mp: S.mp, exp: S.exp }, Date.now()); persist(); render();
 }

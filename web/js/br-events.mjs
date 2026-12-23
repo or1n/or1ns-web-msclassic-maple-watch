@@ -1,4 +1,5 @@
 // Maple Watch reader: events, picker and sharing (split from buff-reader.mjs).
+import { reading } from "./reading-gate.mjs";
 import "./br-ui.mjs";
 import { resizeFromAnchor, anchorName } from "/shared/js/anchor-box.mjs";
 import { stepValue } from "/shared/js/number-field.mjs";
@@ -262,7 +263,7 @@ $("share").addEventListener("click", async () => {
     // a new capture size (window resized, or the 1366x768 cap) makes the icon another size: find it again
     if (SIZES[sizeKey()]) useSize(SIZES[sizeKey()]); else for (const b of preset().buffs) if (b.tplW && b.tplVW !== SW()) { delete b.tplW; b.tplVW = SW(); } save();
     $("share").disabled = true; $("stop").disabled = false; $("recMap").disabled = false;
-    $("shareNote").textContent = "Watching. Press a Learn button, then click that icon in the preview.";
+    $("shareNote").textContent = reading.on() ? "Watching. Press a Learn button, then click that icon in the preview." : "Shared, not reading. Set the areas, then press Play.";
     set_shareAt(Date.now()); set_loop(bgTimer.every(tick, tickMs)); shareBus.set(stream);
   } catch { banner("Sharing was not started"); }
 });
@@ -274,6 +275,12 @@ function endShare() {
   $("share").disabled = false; $("stop").disabled = true; $("recMap").disabled = true; $("shareNote").textContent = "Sharing stopped.";
 }
 $("stop").addEventListener("click", endShare);
+$("play").addEventListener("click", () => reading.toggle());
+reading.subscribe((on) => {
+  const b = $("play"); b.textContent = on ? "■ Stop reading" : "▶ Play reading"; b.classList.toggle("primary", !on);
+  if (!on) stopNags();
+  if (stream) $("shareNote").textContent = on ? "Watching. Press a Learn button, then click that icon in the preview." : "Shared, not reading. Set the areas, then press Play.";
+});
 shareBus.ask.share = () => $("share").click(); shareBus.ask.stop = endShare;
 
 // ---- tabs: Buffs shows the four buff cards; Vitals and Sessions are drawn by watch-tabs.mjs. The alert design page (text, effects, parts, animation) sits in a

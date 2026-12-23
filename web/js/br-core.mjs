@@ -4,6 +4,7 @@ import { initShell } from "/shared/js/shell.mjs";
 import { html, fresh } from "/shared/js/view.mjs";
 import { enableCollapse } from "/shared/js/collapse.mjs";
 import { postJson } from "./br-record.mjs";
+import { toast } from "/shared/js/feedback.mjs";
 import { pos, set_pos } from "./br-match.mjs";
 import { clearAlert, drawBuffs, openSet, voices } from "./br-ui.mjs";
 
@@ -24,8 +25,18 @@ export const LABEL = { chime: "Chime", beep: "Three beeps", alarm: "Alarm", low:
 // Where to look: the top-right corner of the shared window (fractions of its size).
 // the part of the shared window that is watched (fractions of its width and height); set by dragging on the full view, kept in this browser
 export const AREA_KEY = "msc.mwatch.area.v1", AREA_DEFAULT = { x: .80, y: 0, w: .20, h: .14 };
-export let AREA = (() => { try { const a = JSON.parse(localStorage.getItem(AREA_KEY)); return a && a.w > .01 && a.h > .01 ? a : { ...AREA_DEFAULT }; } catch { return { ...AREA_DEFAULT }; } })();
+// Buffs are matched on the page's own thread every tick: the whole window as the area freezes it, so that counts as no area chosen.
+export const usableArea = (a) => !!a && a.w > .01 && a.h > .01 && !(a.w >= .99 && a.h >= .99);
+/** A pop-up that stays until answered, with a button to the place where the watch area is set. */
+export function areaNotice(message) { toast(message, { tone: "warn", timeout: 0, action: { label: "Choose the area", run: () => { location.hash = "setup"; } } }); }
+let saidWide = false;
+function tooWide() {
+  if (saidWide) return; saidWide = true;
+  queueMicrotask(() => areaNotice("The buff watch area was the whole window, which freezes the page. The top right corner is watched instead; check it in Setup."));
+}
+export let AREA = (() => { try { const a = JSON.parse(localStorage.getItem(AREA_KEY)); if (usableArea(a)) return a; if (a) tooWide(); return { ...AREA_DEFAULT }; } catch { return { ...AREA_DEFAULT }; } })();
 export function setArea(a) {
+  if (!usableArea(a)) { a = AREA_DEFAULT; tooWide(); }
   const c = (v) => Math.min(1, Math.max(0, v));
   AREA = { x: c(a.x), y: c(a.y), w: Math.max(.02, Math.min(1 - c(a.x), a.w)), h: Math.max(.02, Math.min(1 - c(a.y), a.h)) };
   try { localStorage.setItem(AREA_KEY, JSON.stringify(AREA)); } catch {}
