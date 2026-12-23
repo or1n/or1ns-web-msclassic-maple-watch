@@ -14,7 +14,7 @@ import { workerUrl } from "/shared/js/worker-url.mjs";
 import { $, COUNT_CHOICES, COUNT_DEFAULT, LABEL, REPEAT_KEY, SH, SOUNDS, SW, TICK, banner, endAlert, frameCount, frozenShown, nagFn, nags, play, playChosen, playTone, preset, save, state, stopNags, stops, stream, useProc } from "./br-core.mjs";
 import { armBase, armPoll, armRecording, beginRecording, cfgOf, disarm, drawReview, postJson, rec, recTimer, review, set_rec, set_review, stopRecording } from "./br-record.mjs";
 import { perf } from "./br-match2.mjs";
-import { CDT, DIG, capImg, slotW, statusOf } from "./br-digits.mjs";
+import { CDT, DIG, capImg, slotW, statusOf, leftOf } from "./br-digits.mjs";
 import { drawCands, durTable, fmtDur, realDur } from "./br-events.mjs";
 import { set_lastSec, set_pos, set_upSince, set_was } from "./br-match.mjs";
 import { buffAlertsOn } from "/hub/js/parse-rate-store.mjs";
@@ -81,7 +81,7 @@ export function pushState() {
     const p = preset();
     const state = {
       tab: TAB_ID, preset: p.name, sharing: !!stream, count: $("count")?.textContent || "",
-      buffs: p.buffs.map((b, i) => ({ i, name: b.name, item: isItemBuff(b), hotkey: cfgOf(b).key, icon: b.icon && !String(b.icon).startsWith("data:") ? b.icon : "", learned: !!b.ref, duration: realDur(b), cls: statusOf[i]?.cls || "grey", status: statusOf[i]?.text || (b.ref ? "waiting" : "learn it first") })),
+      buffs: p.buffs.map((b, i) => ({ i, name: b.name, item: isItemBuff(b), hotkey: cfgOf(b).key, icon: b.icon && !String(b.icon).startsWith("data:") ? b.icon : "", learned: !!b.ref, duration: realDur(b), left: statusOf[i]?.cls === "on" ? leftOf(i) : null, cls: statusOf[i]?.cls || "grey", status: statusOf[i]?.text || (b.ref ? "waiting" : "learn it first") })),
       rec: rec ? { i: rec.i, name: p.buffs[rec.i]?.name, armed: !!rec.armed, secs: rec.t0 ? Math.round((Date.now() - rec.t0) / 1000) : 0, frames: rec.frames.length, session: rec.session || "" } : null,
       review: review ? { name: p.buffs[review.i]?.name, frames: review.frames.length, kept: review.frames.filter((f) => f.keep && !f.deleted).length, session: review.session || "" } : null,
       cfg: (() => { const c = rec ? rec.cfg : cfgOf(p.buffs[0]); return { key: c.key, secs: c.secs, every: c.every, autoStop: false }; })(),

@@ -6,7 +6,8 @@ import { readRecord } from "/hub/js/last-read.mjs";
 import { $, SH, SRC, SW, banner, endAlert, frameAt, frameCount, frozenShown, lastSearch, preset, save, set_frozenShown, takeArea, useProc } from "./br-core.mjs";
 import { postJson, rec, recordTick } from "./br-record.mjs";
 import { GONE_MS, NG, NH, NW, TPL, bandProbes, best, idAt, inDigits, lastSec, loadTemplates, nat, patchVar, pos, prepBand, prepTpl, seenAt, takeNative, upSince, was } from "./br-match.mjs";
-import { SIZES, digLearn, digRead, eliminate, followOn, followSure, recW, rememberSize, setStatus, sizeKey } from "./br-digits.mjs";
+import { SIZES, digLearn, digRead, eliminate, followOn, followSure, recW, rememberSize, setStatus, sizeKey, readClock, leftOf } from "./br-digits.mjs";
+import { goneAfter, sayLeft } from "./buff-clock.mjs";
 import { countdownStep, recast } from "./br-ui.mjs";
 
 let busy = false;
@@ -189,14 +190,14 @@ function checkBuff(b, i) {
         pos[i] = known[i] = { x: hit.x, y: hit.y }; lastK[i] = hit.k; if (hit.s >= .9) learn(tpls[hit.k], hit.x, hit.y); if (b.tplW) rememberSize(b); seenAt[i] = Date.now(); if (!was[i]) upSince[i] = Date.now(); /** @type {any} */ (window).__lastSeen = Date.now();
         endAlert(i);
         const left = tpls[hit.k].left, rd = digRead(b, hit.x, hit.y, b.tplW);
-        const t = rd || (left < 60 ? { secs: Math.max(1, Math.round(left)) } : { mins: Math.floor(left / 60) });
-        if (t.secs != null && b.countAt && t.secs <= b.countAt && t.secs !== lastSec[i]) { lastSec[i] = t.secs; countdownStep(b, t.secs); }
-        setStatus(i, "on", (t.secs != null ? `~${t.secs} s` : `~${t.mins} min`) + ` · ${Math.round(hit.s * 100)}%`);   // the time is an indication only: up or gone is decided by the icon
+        const s = readClock(i, b, rd, left), secs = s < 60 ? Math.max(1, Math.round(s)) : null;
+        if (secs != null && b.countAt && secs <= b.countAt && secs !== lastSec[i]) { lastSec[i] = secs; countdownStep(b, secs); }
+        setStatus(i, "on", sayLeft(s) + ` · ${Math.round(hit.s * 100)}%`);   // the time is an indication only: up or gone is decided by the icon
         was[i] = true;
         followSure(b, i, hit, tpls);
       } else if (followOn(b, i)) {
         // not matched by the recording, but followed by its own live picture (see "learning from the game")
-      } else if (was[i] && Date.now() - (seenAt[i] || 0) >= GONE_MS) {
+      } else if (was[i] && Date.now() - (seenAt[i] || 0) >= Math.max(GONE_MS, goneAfter(leftOf(i)))) {
         setStatus(i, "gone", "recast"); lastSec[i] = null; was[i] = false; pos[i] = null;
         recast(b.name, i);
       } else if (!was[i]) setStatus(i, "grey", best[i] != null ? `not up · match ${Math.round(best[i] * 100)}%` : "not up");

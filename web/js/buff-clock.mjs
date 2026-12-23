@@ -1,0 +1,30 @@
+// The countdown of a buff, steadied. The digits on a fading icon are misread now and then (a 5 for a 4, a stale number), so one look is
+// never believed against the clock: a reading that fits keeps the clock, one that does not has to hold up for a while, moving with time. Pure.
+
+const KEEP = 2;          // seconds a reading may differ from the clock and still fit
+const HOLD_MS = 2500;    // how long a differing reading must agree with itself before it replaces the clock
+export const GRACE_MS = 1500, LAST_SECONDS = 15;
+
+const range = (r) => (r?.secs != null ? [r.secs, r.secs] : r?.mins != null ? [r.mins * 60, r.mins * 60 + 59] : null);
+/** Seconds left on the clock, or null while nothing has been read. */
+export const clockLeft = (clock, now) => (clock?.endAt ? Math.max(0, (clock.endAt - now) / 1000) : null);
+
+/** One look. reading = { secs } | { mins } | null; duration = the buff's full length (a longer reading is impossible). Returns the new clock. */
+export function clockStep(clock, reading, duration, now) {
+  const c = clock ?? { endAt: 0, pend: null }, r = range(reading);
+  if (!r || (duration && r[0] > duration + KEEP)) return c;
+  const [lo, hi] = r, exact = lo === hi, read = exact ? lo : Math.min(duration || hi, lo + 30);
+  if (!c.endAt) return { endAt: now + read * 1000, pend: null };
+  const left = (c.endAt - now) / 1000;
+  // it fits: the clock stays, nudged only downwards (a stuck digit reads high; a countdown never gains time)
+  if (left >= lo - KEEP && left <= hi + KEEP) return { endAt: exact && left - lo > 0.6 ? c.endAt - (c.endAt - now - lo * 1000) / 4 : c.endAt, pend: null };
+  // a differing reading: the number must keep fitting the same end time (seconds count down), or the same minute must stay
+  const end = now + read * 1000, p = c.pend, same = p && (exact ? p.exact && Math.abs(end - p.end) <= 1200 : !p.exact && p.lo === lo);
+  if (!same) return { endAt: c.endAt, pend: { end, since: now, exact, lo } };
+  return now - p.since >= HOLD_MS ? { endAt: exact ? end : now + read * 1000, pend: null } : c;
+}
+
+/** How long a buff that was up may be unseen before it counts as gone: at once, except in its last seconds, when the icon blinks and greys. */
+export const goneAfter = (left) => (left != null && left > 0 && left <= LAST_SECONDS ? GRACE_MS : 0);
+/** The time as the status line says it. */
+export const sayLeft = (left) => (left < 60 ? `~${Math.max(1, Math.round(left))} s` : `~${Math.floor(left / 60)} min`);

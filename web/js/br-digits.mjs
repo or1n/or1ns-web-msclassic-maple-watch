@@ -12,6 +12,7 @@ import { MATCH, PEND, SCALED, TRK, atSize, findSize, known, lastDarkAt, lastK, n
 import { drawBuffs, pushState, renderPip } from "./br-ui.mjs";
 import { durTable, realDur } from "./br-events.mjs";
 import { isFixedLength } from "./buff-length.mjs";
+import { clockStep, clockLeft, sayLeft } from "./buff-clock.mjs";
 
 // ---- the countdown digits: how far a buff is, read from the icon itself ----
 // Over 1 minute the whole minutes left show small in the bottom-left box; from 59 to 5 s the seconds show big in the middle. Those
@@ -179,8 +180,8 @@ export function followOn(b, i) {
     trkUpdate(t, best.x, best.y); pos[i] = { x: best.x, y: best.y }; seenAt[i] = now; if (!was[i]) upSince[i] = now; was[i] = true; /** @type {any} */ (window).__lastSeen = now; endAlert(i);
     const dur = realDur(b), left = t.fresh && dur ? dur - (now - t.firstAt) / 1000 : t.sureAt ? t.sureLeft - (now - t.sureAt) / 1000 : null;
     const rd = digRead(b, best.x, best.y, w);
-    if (rd) { setStatus(i, "on", (rd.secs != null ? `~${rd.secs} s` : `~${rd.mins} min`) + " · following"); return true; }
-    setStatus(i, "on", (left == null ? "up" : left < 60 ? `~${Math.max(1, Math.round(left))} s` : `~${Math.floor(left / 60)} min`) + " · following");
+    const now_ = readClock(i, b, rd, left);
+    setStatus(i, "on", (now_ == null ? "up" : sayLeft(now_)) + " · following");
     return true;
   }
   /* a fade over it: a map change, keep it as if seen. Otherwise gone at once after two looks in a row with other content there
@@ -325,7 +326,16 @@ export async function testIcon(i) {
   $("tplDlg").dataset.i = i; $("tplDlg").showModal();
 }
 export const statusOf = {};
+// one steadied countdown per buff (buff-clock.mjs): the digits of each look go in, the clock comes out
+export const CLOCK = {};
+export const leftOf = (i, now = Date.now()) => clockLeft(CLOCK[i], now);
+/** reading = what this look read ({ secs } | { mins } | null); fallback = the recording's time, used only until digits were read. */
+export function readClock(i, b, reading, fallback = null) {
+  const now = Date.now(); CLOCK[i] = clockStep(CLOCK[i], reading, realDur(b), now);
+  return clockLeft(CLOCK[i], now) ?? fallback;
+}
 export function setStatus(i, cls, text) {
+  if (cls !== "on") delete CLOCK[i];
   if (statusOf[i]?.text === text && statusOf[i]?.cls === cls) return;   // nothing new: no DOM write
   const el = document.querySelector(`[data-status="${i}"]`); if (el) { el.className = "status " + cls; el.textContent = text; }
   const before = statusOf[i]; statusOf[i] = { cls, text }; pushState(); renderPip();
