@@ -1,7 +1,6 @@
 // Maple Watch: one page for the buff reader, the HP / MP / EXP reader, the rules and the map clock.
 // ONE screen share (the Buffs reader owns the picker, the others read a copy: watch-bus.mjs) and ONE settings record per profile
 // (formulas/watch-settings.mjs, saved under msclassic.maplewatch.v1.<profile>; central-store.mjs syncs it to the hub).
-import { pos as posNow } from "/hub/js/br-match.mjs";
 import "/shared/js/dry.mjs";   // first: ?dry saves nothing (storage and every POST)
 import "/hub/js/buff-reader.mjs";
 import { html, draw, nothing } from "/shared/js/view.mjs";
@@ -12,6 +11,7 @@ import { errorBanner } from "/shared/js/data-states.mjs";
 import { shareBus } from "/hub/js/watch-bus.mjs";
 import { mountVitals, resetSession, attachShare, detachShare, fullFrame, rawFrame, readCost, setAreas as setVitalsAreas, lastRead as readRecords } from "/hub/js/vitals-reader.mjs";
 import { buffReads } from "/hub/js/br-match2.mjs";
+import { pos as posNow } from "/hub/js/br-match.mjs";   // never above buff-reader: the reader modules import each other
 import { mountOverlayTab } from "/hub/js/overlay-tab.mjs";
 import { startBrowserAlerts } from "/hub/js/browser-alerts.mjs";
 import { createValues } from "/hub/js/overlay-values.mjs";

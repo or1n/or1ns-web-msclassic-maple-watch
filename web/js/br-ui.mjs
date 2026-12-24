@@ -1,5 +1,4 @@
 // Maple Watch reader: pop-out, link, alerts and the buff list (split from buff-reader.mjs).
-import { pos as posNow } from "./br-match.mjs";
 import { isItemBuff, gamePicture } from "/hub/js/overlay-values.mjs";
 import "./br-digits.mjs";
 import { html, nothing, draw, fresh } from "/shared/js/view.mjs";
@@ -17,7 +16,7 @@ import { armBase, armPoll, armRecording, beginRecording, cfgOf, disarm, drawRevi
 import { perf } from "./br-match2.mjs";
 import { CDT, DIG, capImg, slotW, statusOf, leftOf } from "./br-digits.mjs";
 import { drawCands, durTable, fmtDur, realDur } from "./br-events.mjs";
-import { set_lastSec, set_pos, set_upSince, set_was } from "./br-match.mjs";
+import { pos as posNow, set_lastSec, set_pos, set_upSince, set_was } from "./br-match.mjs";
 import { buffAlertsOn } from "/hub/js/parse-rate-store.mjs";
 
 // ---- Pop out: a small always-on-top window with every buff and its time (Document Picture-in-Picture) ----
