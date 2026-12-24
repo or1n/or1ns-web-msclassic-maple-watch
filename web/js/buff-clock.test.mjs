@@ -20,8 +20,8 @@ test("minutes: the clock is kept inside the minute shown", () => {
   let c = clockStep(null, { mins: 1 }, 100, 0); assert.equal(Math.round(clockLeft(c, 0)), 90);
   c = clockStep(c, { mins: 1 }, 100, 20000); assert.equal(Math.round(clockLeft(c, 20000)), 70);
 });
-test("only in the last seconds is a short absence forgiven", () => {
-  assert.equal(goneAfter(9), 1500); assert.equal(goneAfter(40), 0); assert.equal(goneAfter(null), 0);
+test("a short absence is forgiven while time is left, longest in the last seconds", () => {
+  assert.equal(goneAfter(9), 1500); assert.equal(goneAfter(40), 1000); assert.equal(goneAfter(0), 0); assert.equal(goneAfter(null), 0);
   assert.equal(sayLeft(9.4), "~9 s"); assert.equal(sayLeft(125), "~2 min");
 });
 

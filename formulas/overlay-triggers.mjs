@@ -47,6 +47,11 @@ function rawTrigger(aura, kind, readings, now, prev) {
       if (when === "always") return { v: true };
       if (when === "ends") {
         const secs = num(t.secs) ?? 0;
+        if (t.buffId === "any" || t.buffId === undefined) {   // any one of them ending counts, also while others are still up
+          const all = Object.entries(readings.buffs), seen = new Set(st.seenIds ?? []);
+          for (const [id, b] of all) if (b?.active) seen.add(id);
+          return { v: (secs > 0 && rem.length > 0 && Math.min(...rem) <= secs) || all.some(([id, b]) => !b?.active && seen.has(id)), seenIds: [...seen] };
+        }
         if (secs > 0 && on && rem.length && Math.min(...rem) <= secs) return { v: true, seen: true };
         return { v: !on && !!st.seen, seen: on || (st.seen && !on) };
       }

@@ -616,6 +616,95 @@
      "expect": false
     }
    ]
+  },
+  {
+   "name": "any buff ends: one of two lost while the other stays up",
+   "aura": {
+    "kind": "buff",
+    "trigger": {
+     "when": "ends",
+     "buffId": "any",
+     "secs": 0
+    }
+   },
+   "steps": [
+    {
+     "now": 0,
+     "readings": {
+      "buffs": {
+       "1": {
+        "active": false
+       },
+       "2": {
+        "active": false
+       }
+      }
+     },
+     "expect": false
+    },
+    {
+     "now": 1000,
+     "readings": {
+      "buffs": {
+       "1": {
+        "active": true,
+        "remainingSecs": 90
+       },
+       "2": {
+        "active": true,
+        "remainingSecs": 200
+       }
+      }
+     },
+     "expect": false
+    },
+    {
+     "now": 2000,
+     "readings": {
+      "buffs": {
+       "1": {
+        "active": false
+       },
+       "2": {
+        "active": true,
+        "remainingSecs": 200
+       }
+      }
+     },
+     "expect": true
+    },
+    {
+     "now": 3000,
+     "readings": {
+      "buffs": {
+       "1": {
+        "active": true,
+        "remainingSecs": 90
+       },
+       "2": {
+        "active": true,
+        "remainingSecs": 200
+       }
+      }
+     },
+     "expect": false
+    },
+    {
+     "now": 4000,
+     "readings": {
+      "buffs": {
+       "1": {
+        "active": true,
+        "remainingSecs": 90
+       },
+       "2": {
+        "active": false
+       }
+      }
+     },
+     "expect": true
+    }
+   ]
   }
  ],
  "v4note": "v4cases: the same steps, but aura = a v4 element ({ kind: alert|panel, trigger.source, only[] }). Older readers use `cases` only. exp readings may carry ttlSecs (seconds to level) and left (EXP still needed); an `only` row on exp may name field: pct|perHour|ttlSecs|left.",

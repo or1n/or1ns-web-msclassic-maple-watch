@@ -33,7 +33,9 @@ function step(c, r, reading, duration, now) {
   return now - p.since >= HOLD_MS ? { endAt: exact ? end : now + read * 1000, pend: null } : c;
 }
 
-/** How long a buff that was up may be unseen before it counts as gone: at once, except in its last seconds, when the icon blinks and greys. */
-export const goneAfter = (left) => (left != null && left > 0 && left <= LAST_SECONDS ? GRACE_MS : 0);
+/** How long a buff that was up may be unseen before it counts as gone. In its last seconds the icon blinks and greys; with more time
+ *  left one missed look is nearly always the reader's, so it has to stay away for MID_MS before the alert. */
+export const MID_MS = 1000;
+export const goneAfter = (left) => (left == null || left <= 0 ? 0 : left <= LAST_SECONDS ? GRACE_MS : MID_MS);
 /** The time as the status line says it. */
 export const sayLeft = (left) => (left < 60 ? `~${Math.max(1, Math.round(left))} s` : `~${Math.floor(left / 60)} min`);
