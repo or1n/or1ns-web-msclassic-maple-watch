@@ -4,7 +4,7 @@
 
 ![Node 26](https://img.shields.io/badge/Node_26-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white) ![lit-html](https://img.shields.io/badge/lit--html-324FFF?style=flat-square&logo=lit&logoColor=white) ![no build step](https://img.shields.io/badge/no_build_step-555555?style=flat-square) [![Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue?style=flat-square)](LICENSE)
 
-[What it does](#what-it-does) · [How it is built](#how-it-is-built) · [Run](#run) · [Safety](#safety) · [Credits](#credits-and-licence)
+[What it does](#what-it-does) · [Features](#features) · [How it is built](#how-it-is-built) · [Run](#run) · [Security](#security) · [Credits](#credits-and-licence)
 
 <img src="docs/screenshots/tab-setup.png" width="900" alt="Maple Watch setup tab">
 
@@ -12,7 +12,9 @@
 
 It reads only the game window you choose to share: nothing is injected and no game memory is read. [MWatch](https://github.com/or1n/or1ns-web-msclassic-mwatch) is its Windows companion, which draws the result over the game.
 
-| Tab | For |
+## Features
+
+| Tab | What you get |
 | --- | --- |
 | **Setup** | Share the game, check what was read, place the watch areas, set shortcuts |
 | **Alerts** | Buff, HP, MP and EXP alerts: icon and key, text, effects, sounds, which buffs to track |
@@ -58,7 +60,7 @@ node or1ns-web-apps/msclassic/apps/hub/server.mjs
 
 Tests: `node --test "msclassic/apps/maple-watch/**/*.test.mjs"`.
 
-## Safety
+## Security
 
 A rule can ask MWatch to press a key. This is **off by default**, has its own stop switch, and may be against a game's rules: use it only where they allow it, at your own risk.
 
