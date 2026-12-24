@@ -1,5 +1,5 @@
 import { padArea } from "/hub/js/pin-area.mjs";
-import { missingKeys, mergeBoxes, RESCAN_MS, GIVE_UP, searchEvery, readWidths } from "/hub/js/vitals-missing.mjs";
+import { emptySearch, partSearch, missingKeys, mergeBoxes, RESCAN_MS, searchEvery, readWidths } from "/hub/js/vitals-missing.mjs";
 import { html, svg, nothing, draw, ref, sty } from "/shared/js/view.mjs";
 import { workerUrl } from "/shared/js/worker-url.mjs";
 import { toast } from "/shared/js/feedback.mjs";
@@ -47,14 +47,15 @@ function onWorker(e) {
   if (m.type === "scan") {
     S.scanMs = m.ms; S.lines = m.lines;
     if (S.scanKey === "all") {
-      if (m.vitals.hp || m.vitals.mp || m.vitals.exp) { S.boxes = mergeBoxes(S.boxes, m.boxes); S.tol = m.tolerance; S.misses = 0; S.boxY0 = lastGrab.y0; rememberWidth(cap.size.w, S.width); S.empty = 0; apply(m.vitals); S.status = "Reading"; } else if (!S.boxes) { if (S.areas.vitals || S.areas.exp) S.pinFails++; S.status = "Looking for the status bar…"; if (++S.empty === GIVE_UP) gaveUp(); }
+      if (m.vitals.hp || m.vitals.mp || m.vitals.exp) { S.boxes = mergeBoxes(S.boxes, m.boxes); S.tol = m.tolerance; S.misses = 0; S.boxY0 = lastGrab.y0; rememberWidth(cap.size.w, S.width); S.empty = 0; apply(m.vitals); S.status = "Reading"; } else if (!S.boxes && emptySearch(S)) gaveUp();
     } else {   // an HP and MP area and an EXP area: each is scanned on its own, then the finds are put together
       S.part = S.part || { boxes: {}, vitals: {} };
       for (const k of S.scanKey === "vitals" ? ["hp", "mp"] : ["exp"]) { if (m.boxes?.[k]) S.part.boxes[k] = m.boxes[k]; if (m.vitals?.[k]) S.part.vitals[k] = m.vitals[k]; }
       S.scanStep++;
       if (S.scanKey === "exp") {
         const p = S.part; S.part = null;
-        if (Object.keys(p.boxes).length) { S.boxes = mergeBoxes(S.boxes, p.boxes); S.tol = m.tolerance; S.misses = 0; S.boxY0 = lastGrab.y0; apply({ hp: p.vitals.hp || null, mp: p.vitals.mp || null, exp: p.vitals.exp || null }); S.status = "Reading"; } else if (!S.boxes) S.status = "Nothing found in the chosen areas: move or enlarge them";
+        if (Object.keys(p.boxes).length) { S.boxes = mergeBoxes(S.boxes, p.boxes); S.tol = m.tolerance; S.misses = 0; S.boxY0 = lastGrab.y0; apply({ hp: p.vitals.hp || null, mp: p.vitals.mp || null, exp: p.vitals.exp || null }); S.status = "Reading"; rememberWidth(cap.size.w, S.width); S.empty = 0; } else if (!S.boxes && emptySearch(S)) gaveUp();
+        partSearch(S);
       }
     }
   } else if (m.type === "read") {
