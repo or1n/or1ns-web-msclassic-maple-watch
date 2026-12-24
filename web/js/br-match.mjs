@@ -2,6 +2,7 @@
 import "./br-record.mjs";
 import { gameLooks, entryOf, templatesOf } from "/hub/js/game-looks.mjs";
 import { $, AREA, SH, SRC, SW, pctx, prev, save } from "./br-core.mjs";
+import { BASE_WIDTH, knownWidth } from "./ui-width.mjs";
 import { COLOR_MIN, set_lastColorDiff } from "./br-match2.mjs";
 
 // ---- monitoring: the icon is followed at its spot; gone only after 3 misses; the time comes from the learned digits ----
@@ -18,9 +19,9 @@ export let NG = null, NW = 0, NH = 0;
 export function takeNative() {
   const vw = SW(), vh = SH(); if (!vw) return false;
   const x0 = Math.round(AREA.x * vw), y0 = Math.round(AREA.y * vh), sw = Math.round(AREA.w * vw), sh = Math.round(AREA.h * vh);
-  // a window bigger than the game's own 1366 px (Windows display scaling, a 4K screen) is read at the game's size: the icons then
-  // have the size and look they were recorded at, and each look costs the same. Shrunk with averaging (sharp, not smeared).
-  const RS = Math.min(1, 1366 / vw);
+  // read at the game's own pixel size, so the icons have the size and look they were recorded at: the status bar reader finds out
+  // which width that is for the current UI size (Default or Ideal), 1366 until it has. Shrunk with averaging (sharp, not smeared).
+  const RS = Math.min(1, (knownWidth(vw) ?? BASE_WIDTH) / vw);
   NW = Math.max(1, Math.round(sw * RS)); NH = Math.max(1, Math.round(sh * RS));
   if (nat.width !== NW || nat.height !== NH) { nat.width = NW; nat.height = NH; }
   nctx.imageSmoothingEnabled = true; nctx.imageSmoothingQuality = "high"; nctx.drawImage(SRC(), x0, y0, sw, sh, 0, 0, NW, NH);

@@ -15,3 +15,13 @@ export function sanitizeSession(s) {
   const state = ["running", "paused", "stopped"].includes(s.state) ? s.state : "stopped";
   return { state, startedAt: num(s.startedAt, 1e14), elapsedMs: num(s.elapsedMs, 1e12) ?? 0 };
 }
+
+/** Two Maple Watch pages can be open at once. One owns the hub's state for as long as it shares and keeps posting (5 s); another page's
+ *  post is dropped, so MWatch never flips between them. It takes over only when it reads something and the owner reads nothing.
+ *  @param {{ sharing?: boolean, id?: string, at?: number, has?: boolean }} owner @param {{ id?: string, has?: boolean }} post */
+export function otherPageIgnored(owner, post, now) {
+  if (!owner.sharing || !owner.id || !post.id || owner.id === post.id || now - (owner.at || 0) >= 5000) return false;
+  return !(post.has && !owner.has);
+}
+/** Whether a buff list shows any buff as running. */
+export const anyBuffUp = (buffs) => Array.isArray(buffs) && buffs.some((b) => !/^(not up|off|page closed)/.test(String(b?.status ?? "not up")));

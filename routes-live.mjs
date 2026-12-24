@@ -8,7 +8,7 @@ import { BODY } from "../hub/lib/body-shapes.mjs";
 import { isPng } from "../hub/routes-market-lib.mjs";
 import { json, writeJson } from "../hub/routes-data-lib.mjs";
 import { normalize as normalizeLayout, arrange as arrangeLayout } from "./formulas/vitals-layout.mjs";
-import { sanitizeMap, sanitizeSession } from "./formulas/vitals-push.mjs";
+import { sanitizeMap, sanitizeSession, otherPageIgnored, anyBuffUp } from "./formulas/vitals-push.mjs";
 import { canonicalKey, createLimiter } from "./formulas/key-send-policy.mjs";
 import { overlayGet, overlayBody, overlayPost } from "./routes-overlay.mjs";
 
@@ -131,9 +131,9 @@ export const liveRoutes = createRouteTable()
   .add({ method: "POST", limit: 1024 * 1024, path: "/api/mwatch/state", body: BODY["/api/mwatch/state"], summary: "Write /api/mwatch/state", handler: async (req, res, c) => {
     const { send, DATA } = c;
       const body = c.body;
-      // two Maple Watch tabs open: the one sharing the game wins; a second tab that is not sharing must not make MWatch flip
-      // between "Watching" and "Get started" every second
-      if (!body.sharing && buffState.sharing && body.tab && buffState.tab && body.tab !== buffState.tab && Date.now() - buffState.at < 5000) return send(req, res, 200, { ok: true, ignored: true });
+      // two Maple Watch pages open: one owns the state, so MWatch does not flip between them
+      const owner = { sharing: buffState.sharing, id: buffState.tab, at: buffState.at, has: anyBuffUp(buffState.buffs) };
+      if (otherPageIgnored(owner, { id: body.tab, has: body.sharing && anyBuffUp(body.buffs) }, Date.now())) return send(req, res, 200, { ok: true, ignored: true });
       buffState = { ...body, at: Date.now(), seq: buffState.seq + 1 };
       broadcast("app", "state", stateOut());
       // the buff list is kept on disk too, so MWatch shows it after a hub restart, before the page is open again
@@ -187,10 +187,10 @@ export async function routeLive(req, res, p, { DATA, send, readBody }) {
       const body = parseJsonSafe(await readBody(req, 20_000)), n = (v, hi = 1e15) => (Number.isFinite(Number(v)) && v !== null && v !== "" ? Math.max(0, Math.min(hi, Number(v))) : null);
       const bar = (b) => (b && n(b.max) ? { cur: n(b.cur), max: n(b.max), pct: Math.round((Math.min(b.cur, b.max) / b.max) * 1000) / 10 } : null);
       const e = body?.exp, st = body?.stats || {};
-      // Every open Maple Watch page posts here. A page that is not sharing must not wipe out the page that is (two tabs made the overlay flicker): its post is ignored while
-      // another page shared within the last 5 s. The sharing page's own "stopped" post (same page id) is always taken.
+      // Every open Maple Watch page posts here. One page owns the state (two pages made the overlay flicker); its own "stopped" post is always taken.
       const page = String(body?.page ?? "").replace(/[^A-Za-z0-9]/g, "").slice(0, 16);
-      if (!body?.sharing && vitalsState.sharing && vitalsState.page && vitalsState.page !== page && Date.now() - vitalsState.at < 5000) return send(req, res, 200, { ok: true, ignored: "another page is sharing" });
+      const owner = { sharing: vitalsState.sharing, id: vitalsState.page, at: vitalsState.at, has: !!(vitalsState.hp || vitalsState.mp || vitalsState.exp) };
+      if (otherPageIgnored(owner, { id: page, has: !!(body?.sharing && (bar(body?.hp) || bar(body?.mp) || e)) }, Date.now())) return send(req, res, 200, { ok: true, ignored: "another page is sharing" });
       vitalsState = { at: Date.now(), page, sharing: !!body?.sharing, hp: bar(body?.hp), mp: bar(body?.mp), exp: e && n(e.cur) != null ? { cur: n(e.cur), pct: n(e.pct, 100) } : null, level: n(body?.level, 300),
         stats: { gained: n(st.gained), lost: n(st.lost), perHour: n(st.perHour), perHourSession: n(st.perHourSession), remaining: n(st.remaining), etaMs: n(st.etaMs, 1e12), levelSize: n(st.levelSize), levelUps: n(st.levelUps, 1e4), elapsedMs: n(st.elapsedMs, 1e12) },
         map: sanitizeMap(body?.map), session: sanitizeSession(body?.session) };
