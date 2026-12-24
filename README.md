@@ -2,9 +2,11 @@
 
 **Buffs, HP, MP, EXP and the map from one shared screen, with alerts and an overlay you design yourself**
 
-![Node 26](https://img.shields.io/badge/Node_26-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white) ![lit-html](https://img.shields.io/badge/lit--html-324FFF?style=flat-square&logo=lit&logoColor=white) ![no build step](https://img.shields.io/badge/no_build_step-555555?style=flat-square)
+![Node 26](https://img.shields.io/badge/Node_26-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white) ![lit-html](https://img.shields.io/badge/lit--html-324FFF?style=flat-square&logo=lit&logoColor=white) ![no build step](https://img.shields.io/badge/no_build_step-555555?style=flat-square) [![Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue?style=flat-square)](LICENSE)
 
 [What it does](#what-it-does) · [How it is built](#how-it-is-built) · [Run](#run) · [Safety](#safety) · [Credits](#credits-and-licence)
+
+<img src="docs/screenshots/tab-setup.png" width="900" alt="Maple Watch setup tab">
 
 ## What it does
 
@@ -15,8 +17,21 @@ It reads only the game window you choose to share: nothing is injected and no ga
 | **Setup** | Share the game, check what was read, place the watch areas, set shortcuts |
 | **Alerts** | Buff, HP, MP and EXP alerts: icon and key, text, effects, sounds, which buffs to track |
 | **UI** | The panel over the game: bars, details, backgrounds, padding, spacing and the buff row |
+| **Sessions** | Live EXP per hour, time and drops per map, with pause and quick reset |
 
 Each tab keeps its own named profiles. With MWatch the overlay is drawn on the game window; without it, sounds play in the browser and a small always-on-top window shows the alerts.
+
+<details>
+<summary><b>More screenshots (3)</b></summary>
+<br>
+
+<img src="docs/screenshots/tab-alerts.png" width="900" alt="Alerts tab">
+
+<img src="docs/screenshots/tab-ui.png" width="900" alt="UI tab">
+
+<img src="docs/screenshots/mwatch-drawing.png" width="900" alt="The panel as MWatch draws it">
+
+</details>
 
 ## How it is built
 
@@ -57,7 +72,7 @@ A rule can ask MWatch to press a key. This is **off by default**, has its own st
 
 Game pictures and names belong to **Nexon**. This is a fan project, not affiliated with or endorsed by Nexon.
 
-Code and design by or1n. All rights reserved.
+Code and design by or1n, under the [Apache License 2.0](LICENSE) ([NOTICE](NOTICE)). Third-party material is listed in [CREDITS.md](CREDITS.md) and keeps its own terms.
 
 <!-- shared:begin -->
 > [!NOTE]
