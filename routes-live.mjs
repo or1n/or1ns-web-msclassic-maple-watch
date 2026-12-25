@@ -23,6 +23,15 @@ const buffClients = new Set();
 const keyLimiter = createLimiter({ perRuleMs: 1000, perMinute: 20 });
 let keySendSeq = 0;
 let lastSavedList = "";
+// The game window MWatch found (in memory; MWatch repeats it every 5 s, so an old one is dropped): the page checks the shared window against it
+let gameWindow = null;
+const GAME_WINDOW_MS = 15_000;
+export const gameOut = (now = Date.now()) => (gameWindow && now - gameWindow.at < GAME_WINDOW_MS ? gameWindow.game : null);
+export function gameWindowOf(body) {
+  const whole = (v) => (Number.isSafeInteger(Number(v)) && Number(v) > 0 ? Number(v) : 0);
+  if (!body?.found) return { found: false };
+  return { found: true, hwnd: whole(body.hwnd), title: String(body.title ?? "").slice(0, 200), exe: String(body.exe ?? "").slice(0, 120), w: whole(body.w), h: whole(body.h) };
+}
 let vitalsState = { at: 0, sharing: false, hp: null, mp: null, exp: null, stats: {} };
 const MAX_CLIENTS = 20, TRACE_MAX = 1024 * 1024;
 
@@ -171,6 +180,11 @@ export const liveRoutes = createRouteTable()
       if (buffArm.armed) { buffPress = { id: buffPress.id + 1, at: Date.now() }; broadcast("page", "press", buffPress); }
       return send(req, res, 200, { ok: true, press: buffPress });
   } })
+  .add({ method: "POST", limit: 4096, path: "/api/mwatch/window", body: BODY["/api/mwatch/window"], summary: "MWatch reports the game window it picked { found, hwnd, title, exe (file name only), w, h }; GET /api/mwatch/state returns it as 'game' for 15 s.", handler: async (req, res, c) => {
+    const { send } = c;
+      gameWindow = { at: Date.now(), game: gameWindowOf(c.body) };
+      return send(req, res, 200, { ok: true });
+  } })
   .add({ method: "POST", limit: 1024 * 1024, path: "/api/mwatch/state", body: BODY["/api/mwatch/state"], summary: "Write /api/mwatch/state", handler: async (req, res, c) => {
     const { send, DATA } = c;
       const body = c.body;
@@ -283,7 +297,7 @@ export async function routeLive(req, res, p, { DATA, send, readBody }) {
     if (!gone) ping = setInterval(() => res.write(": ping\n\n"), 15000);
     return;
   }
-  if (req.method === "GET" && p === "/api/mwatch/state") return send(req, res, 200, { ...buffState, age: buffState.at ? Date.now() - buffState.at : null, arm: buffArm, press: buffPress, apps: [...buffClients].filter((c) => c.who === "app").length });
+  if (req.method === "GET" && p === "/api/mwatch/state") return send(req, res, 200, { ...buffState, age: buffState.at ? Date.now() - buffState.at : null, arm: buffArm, press: buffPress, game: gameOut(), apps: [...buffClients].filter((c) => c.who === "app").length });
   if (req.method === "GET" && p === "/api/mwatch/command") return send(req, res, 200, buffCmd);
   return null;
 }

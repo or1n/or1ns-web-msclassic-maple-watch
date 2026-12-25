@@ -3,9 +3,9 @@
 import { html, nothing } from "/shared/js/view.mjs";
 import { segmented } from "/shared/js/segmented.mjs";
 import { SHOW_KEYS, DETAIL_ROWS } from "/formulas/overlay-v4-panel.mjs";
-import { INFO_LABEL } from "/hub/overlay-element.mjs";
+import { INFO_LABEL } from "/maple-watch/overlay-element.mjs";
 import { groupHead } from "/shared/js/number-field.mjs";
-import { tools as lookTools } from "/hub/js/vitals-look-editor.mjs";
+import { tools as lookTools } from "/maple-watch/js/vitals-look-editor.mjs";
 
 const PART = { hp: "HP", mp: "MP", exp: "EXP", details: "Details", map: "Current map", buffs: "Active buffs" };
 /** The show flags as they are on screen: a panel that is switched off shows nothing. */

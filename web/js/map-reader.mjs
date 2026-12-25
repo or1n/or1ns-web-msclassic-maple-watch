@@ -13,7 +13,7 @@ import { readRecord } from "./last-read.mjs";
 export const MAP_READ_MS = 1000;   // a map change needs checking about once per second
 
 export const WORKER_TIMEOUT_MS = 15_000;   // a read or a start that takes this long means the worker is gone
-export function createMapReader({ getFrame, onChange = () => {}, intervalMs = MAP_READ_MS, minConfidence = 0.7, onStatus = () => {}, fetchFn = (url) => fetch(url), makeWorker = () => new Worker(workerUrl("/hub/map-worker.js"), { type: "module" }) } = /** @type {any} */ ({})) {
+export function createMapReader({ getFrame, onChange = () => {}, intervalMs = MAP_READ_MS, minConfidence = 0.7, onStatus = () => {}, fetchFn = (url) => fetch(url), makeWorker = () => new Worker(workerUrl("/maple-watch/map-worker.js"), { type: "module" }) } = /** @type {any} */ ({})) {
   let gen = 0, starting = false, abort = /** @type {null | (() => void)} */ (null);
   /** @type {Worker | null} */ let worker = null; let timer = 0, busy = false, seq = 0, ready = false, panel = null, miss = 0, layout = "", bar = null, hint = /** @type {{x:number,y:number,w:number,h:number} | null} */ (null);
   /** @type {null | { id: number, name: string, street: string, confidence: number }} */ let current = null;

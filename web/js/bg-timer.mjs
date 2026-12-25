@@ -4,7 +4,7 @@ import { workerUrl } from "../../../../../shared/js/worker-url.mjs";
 
 export const bgTimer = (() => {
   let w;
-  try { w = new Worker(workerUrl("/hub/tick-worker.js")); }
+  try { w = new Worker(workerUrl("/maple-watch/tick-worker.js")); }
   catch (e) {
     // no worker (blocked or unsupported): fall back to plain timers so the rest of the page still starts
     if (typeof window !== "undefined") console.error("Background timer worker not started:", e);

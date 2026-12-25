@@ -3,7 +3,7 @@
 import { html } from "/shared/js/view.mjs";
 import { fieldRow } from "/shared/js/field-row.mjs";
 import { normalizeElement } from "/formulas/overlay-v4.mjs";
-import { keepPlace } from "/hub/js/element-place.mjs";
+import { keepPlace } from "/maple-watch/js/element-place.mjs";
 
 // A size change keeps the key at its named place beside the icon.
 const SIZES = ["parts.key.size", "parts.key.match", "parts.icon.size", "parts.text.size"];

@@ -1,5 +1,5 @@
 // Maple Watch reader: settings, sounds and capture (split from buff-reader.mjs).
-import { appOwns, sendToApp } from "/hub/js/output.mjs";
+import { appOwns, sendToApp } from "/maple-watch/js/output.mjs";
 import { initShell } from "/shared/js/shell.mjs";
 import { html, fresh } from "/shared/js/view.mjs";
 import { enableCollapse } from "/shared/js/collapse.mjs";

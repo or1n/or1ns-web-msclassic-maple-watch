@@ -1,9 +1,9 @@
 // Sessions (M7): start (map from the minimap reader), stop, Quick reset (button and its configurable key), live EXP per hour, elapsed time and drops per map. The controls sit in the page's session bar; this module draws the history (in the History dialog).
 // While a session runs, EXP gained (a delta of the reader's EXP number) and drops are batched and posted to /api/sessions/tick at most once per second.
 import { html, draw, nothing } from "/shared/js/view.mjs";
-import { hotkeyKeys, hotkeyMatch, loadHotkeys } from "/hub/js/hotkeys-panel.mjs";
+import { hotkeyKeys, hotkeyMatch, loadHotkeys } from "/maple-watch/js/hotkeys-panel.mjs";
 import { ask } from "/shared/js/dialog.mjs";
-import { serial } from "/hub/js/list-ops.mjs";
+import { serial } from "/maple-watch/js/list-ops.mjs";
 
 const clock = (s) => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(Math.floor(s) % 60).padStart(2, "0")}`;
 /** @param {HTMLElement} root @param {{ profile: string, currentMap: () => { id?: number | null, name: string }, onQuickReset?: () => void }} o */

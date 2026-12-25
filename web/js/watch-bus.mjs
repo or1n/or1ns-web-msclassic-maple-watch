@@ -3,6 +3,8 @@
 const subs = new Set(); let current = null;
 export const shareBus = {
   get stream() { return current; },
+  /** The game window MWatch reported, and the check of the shared one against it ({ level, text } or null). */
+  game: null, verdict: null,
   /** Called by the owner of the share: a MediaStream when sharing starts, null when it ends. */
   set(stream) { current = stream; for (const fn of [...subs]) fn(stream); },
   /** Listen; the listener is called at once when a share is already running. Returns the stop function. */

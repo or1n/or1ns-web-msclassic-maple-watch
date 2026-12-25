@@ -7,20 +7,20 @@ import { rowMenu } from "/shared/js/row-menu.mjs";
 import { drawSample } from "/shared/js/preview-sample.mjs";
 import { mountCanvasEditor } from "/shared/js/canvas-editor.mjs";
 import { sectionCard } from "/shared/js/section-card.mjs";
-import { renderDocument } from "/hub/overlay-element.mjs";
-import { layoutDocument } from "/hub/js/element-layout.mjs";
-import { TEMPLATES, addFromTemplate, duplicateElement, moveElement, removeElement, setGroupMode } from "/hub/js/element-presets.mjs";
-import { itemBoxes, itemOf, anchorOfItem, applyBoxes, effectCycle } from "/hub/js/element-preview-math.mjs";
-import { elementKit } from "/hub/js/element-kit.mjs";
-import { triggerBasic, triggerAdvanced } from "/hub/js/element-trigger.mjs";
-import { partsBasic, partsAdvanced, placeBasic } from "/hub/js/element-parts.mjs";
-import { gaugeValues } from "/hub/js/overlay-values.mjs";
-import { gaugeCard } from "/hub/js/element-gauge.mjs";
-import { partItems, movePart, isPartItem } from "/hub/js/element-drag.mjs";
-import { fxBasic, fxAdvanced } from "/hub/js/element-fx.mjs";
-import { shareCard } from "/hub/js/share-cta.mjs";
-import { showCard, buffsToggle } from "/hub/js/panel-props.mjs";
-import { styleCard, textCard, barsCard, buffsCard } from "/hub/js/vitals-look-editor.mjs";
+import { renderDocument } from "/maple-watch/overlay-element.mjs";
+import { layoutDocument } from "/maple-watch/js/element-layout.mjs";
+import { TEMPLATES, addFromTemplate, duplicateElement, moveElement, removeElement, setGroupMode } from "/maple-watch/js/element-presets.mjs";
+import { itemBoxes, itemOf, anchorOfItem, applyBoxes, effectCycle } from "/maple-watch/js/element-preview-math.mjs";
+import { elementKit } from "/maple-watch/js/element-kit.mjs";
+import { triggerBasic, triggerAdvanced } from "/maple-watch/js/element-trigger.mjs";
+import { partsBasic, partsAdvanced, placeBasic } from "/maple-watch/js/element-parts.mjs";
+import { gaugeValues } from "/maple-watch/js/overlay-values.mjs";
+import { gaugeCard } from "/maple-watch/js/element-gauge.mjs";
+import { partItems, movePart, isPartItem } from "/maple-watch/js/element-drag.mjs";
+import { fxBasic, fxAdvanced } from "/maple-watch/js/element-fx.mjs";
+import { shareCard } from "/maple-watch/js/share-cta.mjs";
+import { showCard, buffsToggle } from "/maple-watch/js/panel-props.mjs";
+import { styleCard, textCard, barsCard, buffsCard } from "/maple-watch/js/vitals-look-editor.mjs";
 
 /** @param {{ store: any, ui: any, deps: any, wide: () => boolean, pictureMs: () => number, values: (pick?: number) => any, grab: () => any, toast: Function, sections: any, redraw: () => void, buffs: () => { id: number, name: string }[], profiles?: any }} c @param {"alert" | "panel"} kind */
 export function createElementsTab(c, kind) {

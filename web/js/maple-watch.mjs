@@ -2,37 +2,37 @@
 // ONE screen share (the Buffs reader owns the picker, the others read a copy: watch-bus.mjs) and ONE settings record per profile
 // (formulas/watch-settings.mjs, saved under msclassic.maplewatch.v1.<profile>; central-store.mjs syncs it to the hub).
 import "/shared/js/dry.mjs";   // first: ?dry saves nothing (storage and every POST)
-import "/hub/js/buff-reader.mjs";
+import "/maple-watch/js/buff-reader.mjs";
 import { html, draw, nothing } from "/shared/js/view.mjs";
 import { cached } from "/shared/js/data-cache.mjs";
 import { drawProgress } from "/shared/js/lazy-section.mjs";
 import { pagePrefetch } from "/shared/js/prefetch-queue.mjs";
 import { errorBanner } from "/shared/js/data-states.mjs";
-import { shareBus } from "/hub/js/watch-bus.mjs";
-import { mountVitals, resetSession, attachShare, detachShare, fullFrame, rawFrame, readCost, expStats, setAreas as setVitalsAreas, lastRead as readRecords } from "/hub/js/vitals-reader.mjs";
-import { reading as readingGate } from "/hub/js/reading-gate.mjs";
-import { buffReads } from "/hub/js/br-match2.mjs";
-import { pos as posNow } from "/hub/js/br-match.mjs";   // never above buff-reader: the reader modules import each other
-import { mountOverlayTab } from "/hub/js/overlay-tab.mjs";
-import { startBrowserAlerts } from "/hub/js/browser-alerts.mjs";
-import { createValues } from "/hub/js/overlay-values.mjs";
-import { playChosen, nags } from "/hub/js/br-core.mjs";
-import { pipCanvas, drawBuffs } from "/hub/js/br-ui.mjs";
-import { startCaptureMonitor } from "/hub/js/capture-monitor.mjs";
-import * as brCore from "/hub/js/br-core.mjs";
-import { onFps, onShed, getShed, getFps, setBuffAlerts } from "/hub/js/parse-rate-store.mjs";
+import { shareBus } from "/maple-watch/js/watch-bus.mjs";
+import { mountVitals, resetSession, attachShare, detachShare, fullFrame, rawFrame, readCost, expStats, setAreas as setVitalsAreas, lastRead as readRecords } from "/maple-watch/js/vitals-reader.mjs";
+import { reading as readingGate } from "/maple-watch/js/reading-gate.mjs";
+import { buffReads } from "/maple-watch/js/br-match2.mjs";
+import { pos as posNow } from "/maple-watch/js/br-match.mjs";   // never above buff-reader: the reader modules import each other
+import { mountOverlayTab } from "/maple-watch/js/overlay-tab.mjs";
+import { startBrowserAlerts } from "/maple-watch/js/browser-alerts.mjs";
+import { createValues } from "/maple-watch/js/overlay-values.mjs";
+import { playChosen, nags } from "/maple-watch/js/br-core.mjs";
+import { pipCanvas, drawBuffs } from "/maple-watch/js/br-ui.mjs";
+import { startCaptureMonitor } from "/maple-watch/js/capture-monitor.mjs";
+import * as brCore from "/maple-watch/js/br-core.mjs";
+import { onFps, onShed, getShed, getFps, setBuffAlerts } from "/maple-watch/js/parse-rate-store.mjs";
 import { periodMs, mapFps } from "/formulas/parse-rate.mjs";
-import { createMapReader } from "/hub/js/map-reader.mjs";
+import { createMapReader } from "/maple-watch/js/map-reader.mjs";
 import { normalize, normalizeRule, keyFor, fromOldVitals, AREAS } from "/formulas/watch-settings.mjs";
 import { evaluate, freshState } from "/formulas/watch-rules.mjs";
-import { initTabs } from "/hub/js/watch-tabs.mjs";
+import { initTabs } from "/maple-watch/js/watch-tabs.mjs";
 import { settleLayout } from "/shared/js/layout-settle.mjs";
-import { createHpMp } from "/hub/js/overlay-hpmp.mjs";
-import { mountSessions } from "/hub/js/sessions-panel.mjs";
-import { mountHotkeys, hotkeyKeys } from "/hub/js/hotkeys-panel.mjs";
+import { createHpMp } from "/maple-watch/js/overlay-hpmp.mjs";
+import { mountSessions } from "/maple-watch/js/sessions-panel.mjs";
+import { mountHotkeys, hotkeyKeys } from "/maple-watch/js/hotkeys-panel.mjs";
 import { wheelNumbers } from "/shared/js/number-field.mjs";
-import { statusOf, leftOf } from "/hub/js/br-digits.mjs";
-import { realDur } from "/hub/js/br-events.mjs";
+import { statusOf, leftOf } from "/maple-watch/js/br-digits.mjs";
+import { realDur } from "/maple-watch/js/br-events.mjs";
 import { indexMaps, matchMap, createMapClock } from "/formulas/map-name.mjs";
 
 const $ = (id) => document.getElementById(id);

@@ -1,24 +1,24 @@
 // Maple Watch reader: pop-out, link, alerts and the buff list (split from buff-reader.mjs).
-import { isItemBuff, gamePicture, proxied } from "/hub/js/overlay-values.mjs";
+import { isItemBuff, gamePicture, proxied } from "/maple-watch/js/overlay-values.mjs";
 import "./br-digits.mjs";
 import { bgTimer } from "./bg-timer.mjs";
 import { clearMaps, removeAt } from "./list-ops.mjs";
 import { html, nothing, draw, fresh } from "/shared/js/view.mjs";
 import { itemIcon } from "/shared/js/item-icon.mjs";
 import { uiIcon } from "/shared/js/ui-icons.mjs";
-import { keyLabel } from "/hub/overlay-render.mjs";
+import { keyLabel } from "/maple-watch/overlay-render.mjs";
 import { adoptCss } from "/shared/js/css-sheet.mjs";
 import { loadSkillBuild, skillBuildView, bindSkillBuild, fitLevels, buffSeconds } from "/shared/js/skill-build.mjs";
 import { openSection } from "/shared/js/collapse.mjs";
 import { toast } from "/shared/js/feedback.mjs";
-import { appOwns, sendToApp, setApps, onOwner, speechMs } from "/hub/js/output.mjs";
+import { appOwns, sendToApp, setApps, onOwner, speechMs } from "/maple-watch/js/output.mjs";
 import { $, COUNT_CHOICES, COUNT_DEFAULT, LABEL, REPEAT_KEY, SH, SOUNDS, SW, TICK, banner, endAlert, frameCount, frozenShown, lastSearch, nagFn, nags, play, playChosen, playTone, preset, save, state, stopNags, stops, stream, useProc } from "./br-core.mjs";
 import { armBase, armPoll, armRecording, beginRecording, cfgOf, disarm, discardReview, dropRecording, postJson, rec, recTimer, review, set_rec, stopRecording } from "./br-record.mjs";
 import { PEND, TRK, known, lastK, lastSize, perf } from "./br-match2.mjs";
 import { CDT, CLOCK, DIG, capImg, slotW, statusOf, leftOf } from "./br-digits.mjs";
 import { drawCands, durTable, fmtDur, realDur } from "./br-events.mjs";
 import { best, pos as posNow, seenAt, set_lastSec, set_pos, set_upSince, set_was } from "./br-match.mjs";
-import { buffAlertsOn } from "/hub/js/parse-rate-store.mjs";
+import { buffAlertsOn } from "/maple-watch/js/parse-rate-store.mjs";
 
 // ---- Pop out: a small always-on-top window with every buff and its time (Document Picture-in-Picture) ----
 // It is part of this page (same script, same capture), so it costs nothing extra; closing it changes nothing else.

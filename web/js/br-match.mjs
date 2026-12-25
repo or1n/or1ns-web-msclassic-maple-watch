@@ -2,7 +2,7 @@
 import "./br-record.mjs";
 import { createSessionList } from "./session-pick.mjs";
 import { mapLimited } from "./list-ops.mjs";
-import { gameLooks, entryOf, templatesOf } from "/hub/js/game-looks.mjs";
+import { gameLooks, entryOf, templatesOf } from "/maple-watch/js/game-looks.mjs";
 import { $, AREA, SH, SRC, SW, pctx, prev, save } from "./br-core.mjs";
 import { BASE_WIDTH, knownWidth } from "./ui-width.mjs";
 import { COLOR_MIN, set_lastColorDiff } from "./br-match2.mjs";

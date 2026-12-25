@@ -2,9 +2,9 @@
 import "./br-match2.mjs";
 import { html, fresh, sty } from "/shared/js/view.mjs";
 import { prepare as prepareCountdown, readCountdown, cellsFromRgb, digitCells, minuteGlyph, readMinuteGlyphs } from "/formulas/countdown.mjs";
-import { gameLooks, entryOf, gameBank } from "/hub/js/game-looks.mjs";
+import { gameLooks, entryOf, gameBank } from "/maple-watch/js/game-looks.mjs";
 import { isThisBuff } from "/formulas/buff-icons.mjs";
-import { capUrl, capsReady } from "/hub/overlay-render.mjs";
+import { capUrl, capsReady } from "/maple-watch/overlay-render.mjs";
 import { $, COUNT_DEFAULT, SH, SW, banner, endAlert, pctx, preset, prev, save, state, stream } from "./br-core.mjs";
 import { postJson, rec, refFromIcon } from "./br-record.mjs";
 import { HALF, NG, NH, NW, TPL, best, idAt, loadTemplates, nat, noteSession, pos, seenAt, takeNative, upSince, was } from "./br-match.mjs";
@@ -70,10 +70,15 @@ export function digRead(b, x, y, w) {
 // countdown digits left out. It never decides whether a buff is found (its templates do that); it only ends a buff that is merely being followed
 // (the spot it was last seen at) when another buff or an empty slot has clearly taken that spot for 3 looks in a row. Only for icons at the game's
 // normal size (32 to 36 px); anything else, or a buff the game does not list, is not second-guessed. The digits never decide this.
-let GL = null, BANK = null;
-gameLooks().then(async (G) => { if (G) { BANK = await gameBank(G); GL = G; } }).catch(() => {});
+// The bank needs every buff's picture, so it is built at the first look at a watched icon, never just by opening the page.
+let GL = null, BANK = null, bankAsked = false;
+function askBank() {
+  if (bankAsked) return;
+  bankAsked = true; gameLooks().then(async (G) => { if (G) { BANK = await gameBank(G); GL = G; } }).catch(() => {});
+}
 const VER = {};
 function iconIsBuff(b, x, y, w) {
+  askBank();
   if (!GL || !BANK || w < 32 || w > 36 || !NG) return true;
   const c = VER[b.name] ??= { at: 0, bad: 0 }, now = performance.now(); if (now - c.at < 1000) return c.bad < 3;
   const e = entryOf(GL, b); if (!e) return true;

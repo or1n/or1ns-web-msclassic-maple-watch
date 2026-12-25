@@ -4,6 +4,9 @@ import { s } from "../../../shared/node/schema.mjs";
 import { createPrefDocs, cleanProfile } from "../hub/lib/prefs-doc.mjs";
 import { ACTIONS, normaliseHotkeys, validateHotkeys } from "./formulas/hotkeys.mjs";
 import { broadcast } from "./routes-live.mjs";
+import { activeProfile, notePage } from "./active-profile.mjs";
+import { followProfile } from "./follow-profile.mjs";
+import { scopedProfile } from "../hub/lib/profile-scope.mjs";
 
 const DOC = "maple-watch-hotkeys";   // not in DOC_APPS: only the validated route below writes it
 const store = createPrefDocs();
@@ -11,8 +14,14 @@ const prof = (v) => cleanProfile(v) || "default";
 const COMBO = s.optional(s.string({ max: 40 }));
 
 export const hotkeyRoutes = createRouteTable()
-  .add({ method: "GET", path: "/api/hotkeys", summary: "Every shortcut: { keys: { reset, pause, panic }, actions: [{ id, label, def }] } (?profile=, default 'default'). Unset or invalid keys come back as the defaults.",
-    handler: (req, res, c) => c.send(req, res, 200, { keys: normaliseHotkeys(store.read(prof(c.url.searchParams.get("profile")), DOC).doc), actions: ACTIONS }) })
+  .add({ method: "GET", path: "/api/hotkeys", summary: "Every shortcut: { keys: { reset, pause, panic }, actions: [{ id, label, def }] } (?profile=; without it the profile the page used last). Unset or invalid keys come back as the defaults.",
+    handler: (req, res, c) => {
+      // a per-browser scope (cookie mode) alone decides the profile: following would cross into another user's
+      const raw = c.url.searchParams.get("profile"), scoped = !!scopedProfile();
+      const profile = raw || scoped ? prof(raw) : activeProfile(c.db);
+      if (raw && !scoped && notePage(c.db, profile, Date.now())) followProfile(c.db, profile);
+      return c.send(req, res, 200, { keys: normaliseHotkeys(store.read(profile, DOC).doc), actions: ACTIONS });
+    } })
   .add({ method: "POST", path: "/api/hotkeys", limit: 2048, summary: "Save the shortcuts { profile?, reset?, pause?, panic? } as combos like 'Ctrl+Shift+R'; known actions only, no reserved keys, no two actions on one key (400 with the reason). Pushed as SSE event hotkeys.",
     body: s.object({ profile: s.optional(s.string({ min: 1, max: 40, pattern: /^[a-z0-9_-]{1,40}$/ })), reset: COMBO, pause: COMBO, panic: COMBO }),
     handler: (req, res, c) => {

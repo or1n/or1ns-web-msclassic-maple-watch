@@ -1,7 +1,7 @@
 // Browser-only mode: HP, MP and EXP alerts chime here and every active alert is drawn in the stay-on-top window. Idle while MWatch is connected.
-import { renderDocument } from "/hub/overlay-element.mjs";
-import { appOwns } from "/hub/js/output.mjs";
-import { readingsOf, stepAlerts } from "/hub/js/alert-watch.mjs";
+import { renderDocument } from "/maple-watch/overlay-element.mjs";
+import { appOwns } from "/maple-watch/js/output.mjs";
+import { readingsOf, stepAlerts } from "/maple-watch/js/alert-watch.mjs";
 import { bgTimer } from "./bg-timer.mjs";
 
 /**

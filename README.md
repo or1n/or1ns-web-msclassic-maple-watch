@@ -10,7 +10,7 @@
 
 ## What it does
 
-It reads only the game window you choose to share: nothing is injected and no game memory is read. [MWatch](https://github.com/or1n/or1ns-web-msclassic-mwatch) is its Windows companion, which draws the result over the game.
+It reads only the game window you choose to share: nothing is injected and no game memory is read. The browser always makes you pick the window yourself; with MWatch running the page names the right one and warns when the shared picture is not the game. [MWatch](https://github.com/or1n/or1ns-web-msclassic-mwatch) is its Windows companion, which draws the result over the game.
 
 ## Features
 
@@ -21,7 +21,7 @@ It reads only the game window you choose to share: nothing is injected and no ga
 | **UI** | The panel over the game: bars, details, backgrounds, padding, spacing and the buff row |
 | **Sessions** | Live EXP per hour, time and drops per map, with pause and quick reset |
 
-Each tab keeps its own named profiles. With MWatch the overlay is drawn on the game window; without it, sounds play in the browser and a small always-on-top window shows the alerts.
+Each tab keeps its own named profiles. MWatch follows the profile the page used last. With MWatch the overlay is drawn on the game window; without it, sounds play in the browser and a small always-on-top window shows the alerts.
 
 <details>
 <summary><b>More screenshots (3)</b></summary>
@@ -49,7 +49,7 @@ Each tab keeps its own named profiles. With MWatch the overlay is drawn on the g
 
 ## Run
 
-The hub serves this folder at `/hub/maple-watch.html`, and the shared scripts come from the suite. Needs **Node 26**.
+The hub serves this folder at `/maple-watch/`, and the shared scripts come from the suite. Needs **Node 26**.
 
 ```powershell
 git clone --recurse-submodules https://github.com/or1n/or1ns-web-apps

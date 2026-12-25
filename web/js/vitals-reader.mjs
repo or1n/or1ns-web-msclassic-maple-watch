@@ -1,5 +1,5 @@
-import { padArea } from "/hub/js/pin-area.mjs";
-import { emptySearch, partSearch, missingKeys, mergeBoxes, RESCAN_MS, searchEvery, readWidths } from "/hub/js/vitals-missing.mjs";
+import { padArea } from "/maple-watch/js/pin-area.mjs";
+import { emptySearch, partSearch, missingKeys, mergeBoxes, RESCAN_MS, searchEvery, readWidths } from "/maple-watch/js/vitals-missing.mjs";
 import { html, svg, nothing, draw, ref, sty } from "/shared/js/view.mjs";
 import { workerUrl } from "/shared/js/worker-url.mjs";
 import { toast } from "/shared/js/feedback.mjs";
@@ -7,10 +7,10 @@ import { knownWidth, rememberWidth, iconWidth, orderWidths } from "./ui-width.mj
 import { cropOf, moveBoxes } from "./vitals-crop.mjs";
 import { reading } from "./reading-gate.mjs";
 import { createTracker, short, duration } from "/formulas/exp.mjs";
-import { createCapture, ticker } from "/hub/js/capture.mjs";
-import { onFps } from "/hub/js/parse-rate-store.mjs";
+import { createCapture, ticker } from "/maple-watch/js/capture.mjs";
+import { onFps } from "/maple-watch/js/parse-rate-store.mjs";
 import { periodMs } from "/formulas/parse-rate.mjs";
-import { readRecord } from "/hub/js/last-read.mjs";
+import { readRecord } from "/maple-watch/js/last-read.mjs";
 
 
 const KEY = "msclassic.vitals.v1", WINDOWS = [[0, "Whole session"], [60_000, "1 min"], [300_000, "5 min"], [900_000, "15 min"], [3_600_000, "1 hour"]];
@@ -33,7 +33,7 @@ const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ tracker
 async function boot() {
   try {
     const r = await fetch("/data/game/vitals-fonts.json"); if (!r.ok) throw new Error("fonts " + r.status); fonts = await r.json();
-    worker = new Worker(workerUrl("/hub/vitals-worker.js"), { type: "module" });
+    worker = new Worker(workerUrl("/maple-watch/vitals-worker.js"), { type: "module" });
     worker.onmessage = onWorker; worker.onerror = (e) => { S.error = "Reader failed: " + (e.message || "unknown"); busy = false; render(); };
     worker.postMessage({ type: "init", fonts });
     await Promise.all(Object.values(fonts.fonts).map((f) => new Promise((/** @type {(v?: any) => void} */ res) => { const im = new Image(); im.onload = () => { f.img = im; res(); }; im.onerror = res; im.src = f.atlas; })));
@@ -159,7 +159,7 @@ export function detachShare() { cap.stop(); S.sharing = false; S.boxes = null; S
 function stop() { H.requestStop(); }
 export function resetSession() { tracker.reset(); S.stats = tracker.stats(Date.now()); S.series = []; persist(); render(); }
 function findAgain() { S.empty = 0; S.boxes = null; S.misses = 0; S.scanStep = 0; S.part = null; lastScan = 0; S.status = "Looking for the status bar…"; render(); }
-function popOut() { const w = window.open("/hub/vitals-overlay.html", "vitals-overlay", "popup,width=960,height=540"); if (!w) { S.error = "The pop-up was blocked. Allow pop-ups for this page."; render(); } }
+function popOut() { const w = window.open("/maple-watch/vitals-overlay.html", "vitals-overlay", "popup,width=960,height=540"); if (!w) { S.error = "The pop-up was blocked. Allow pop-ups for this page."; render(); } }
 function csv() {
   const rows = ["seconds,gained_exp"].concat(tracker.snapshot().samples.map((p, i, a) => `${Math.round((p.t - a[0].t) / 1000)},${p.g}`));
   const url = URL.createObjectURL(new Blob([rows.join("\n")], { type: "text/csv" })), a = document.createElement("a"); a.href = url; a.download = "exp-session.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);

@@ -3,22 +3,23 @@
 // draws it (frame, picture, shade 0..15, see formulas/buff-icons.mjs) and handed to the watcher as templates, like a recorded frame.
 import { renderLook, buildBank, N } from "/formulas/buff-icons.mjs";
 
-let loading = null;
+let loading = null, art = null;
 const rgbaOf = (url) => new Promise((res) => {
   const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0); res({ w: im.width, h: im.height, rgba: x.getImageData(0, 0, im.width, im.height).data }); };
   im.onerror = () => res(null); im.src = url;
 });
-/** The catalog and the frame and shade pictures, once. */
+/** The catalog, once. No pictures are loaded here: a page that is not watching yet asks for none. */
 export function gameLooks() {
   loading ??= (async () => {
     const cat = await fetch("/api/buffs/catalog").then((r) => (r.ok ? r.json() : null)).catch(() => null); if (!cat) return null;
-    const [plate, ...shades] = await Promise.all([rgbaOf(cat.assets.plate), ...cat.assets.shades.map(rgbaOf)]);
-    if (!plate || shades.some((s) => !s)) return null;
     const byName = new Map(), byId = new Map(); for (const e of [...cat.skills, ...cat.items]) { byId.set(e.id, e); if (!byName.has(e.name.toLowerCase())) byName.set(e.name.toLowerCase(), e); }
-    return { cat, plate, shades, byName, byId, pics: new Map() };
+    return { cat, byName, byId, pics: new Map() };
   })();
   return loading;
 }
+
+/** The frame and shade pictures, on first use; null when one is missing. */
+const artOf = (G) => (art ??= Promise.all([rgbaOf(G.cat.assets.plate), ...G.cat.assets.shades.map(rgbaOf)]).then(([plate, ...shades]) => (!plate || shades.some((s) => !s) ? null : { plate, shades })));
 
 /** The catalog entry of a buff of the preset: by its game id, else by its name. */
 export const entryOf = (G, b) => (G ? (b.gameId && G.byId.get(b.gameId)) || G.byName.get(String(b.name || "").toLowerCase()) || null : null);
@@ -30,9 +31,10 @@ export const lengthOf = (e) => (e?.timeSec && typeof e.timeSec === "object" ? Ma
 export async function templatesOf(G, e, duration) {
   if (!G || !e) return null;
   let pic = G.pics.get(e.id); if (!pic) { const im = await rgbaOf(e.icon); if (!im) return null; G.pics.set(e.id, pic = { im, ox: e.placeX, oy: e.placeY }); }
+  const a = await artOf(G); if (!a) return null;
   const dur = duration || lengthOf(e), out = [];
   for (let k = -1; k < 16; k++) {
-    const px = renderLook(G.plate, pic, G.shades, k), m = new Uint8Array(N * N).fill(1);
+    const px = renderLook(a.plate, pic, a.shades, k), m = new Uint8Array(N * N).fill(1);
     out.push({ f: `game-${k}`, t: out.length, left: k < 0 ? dur : dur * (k + 1) / 16, w: N, g: px, m, src: null, game: true });
   }
   return out;
@@ -41,8 +43,9 @@ export async function templatesOf(G, e, duration) {
 /** Every buff of the catalog at every shade, to tell which buff an icon is (formulas/buff-icons.mjs). Built once. */
 export function gameBank(G) {
   G.bank ??= (async () => {
+    const a = await artOf(G); if (!a) return null;
     const pics = []; for (const e of [...G.cat.skills, ...G.cat.items]) { let p = G.pics.get(e.id); if (!p) { const im = await rgbaOf(e.icon); if (!im) continue; G.pics.set(e.id, p = { im, ox: e.placeX, oy: e.placeY }); } pics.push({ id: e.id, name: e.name, im: p.im, ox: p.ox, oy: p.oy }); }
-    return buildBank({ plate: G.plate, shades: G.shades, pics });
+    return buildBank({ plate: a.plate, shades: a.shades, pics });
   })();
   return G.bank;
 }

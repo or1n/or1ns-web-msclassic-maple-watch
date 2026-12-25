@@ -4,16 +4,16 @@ import { html, render } from "/shared/js/view.mjs";
 import { toast } from "/shared/js/feedback.mjs";
 import { ask } from "/shared/js/dialog.mjs";
 import { memoryStore } from "/shared/js/section-card.mjs";
-import { createOverlayStore } from "/hub/js/overlay-store.mjs";
-import { sessionBar, createCaptureLine, captureLine } from "/hub/js/overlay-bars.mjs";
-import { shareChip } from "/hub/js/share-cta.mjs";
+import { createOverlayStore } from "/maple-watch/js/overlay-store.mjs";
+import { sessionBar, createCaptureLine, captureLine } from "/maple-watch/js/overlay-bars.mjs";
+import { shareChip } from "/maple-watch/js/share-cta.mjs";
 import { previewFps, previewLine, PREVIEW_MODES } from "/shared/js/preview-rate.mjs";
-import { createValues, presetBuffs } from "/hub/js/overlay-values.mjs";
-import { createSetupTab } from "/hub/js/watch-setup.mjs";
-import { createElementsTab } from "/hub/js/elements-tab.mjs";
+import { createValues, presetBuffs } from "/maple-watch/js/overlay-values.mjs";
+import { createSetupTab } from "/maple-watch/js/watch-setup.mjs";
+import { loadInto } from "/shared/js/lazy-section.mjs";
 import { mergePanels } from "/formulas/overlay-v4-migrate.mjs";
-import { addFromTemplate } from "/hub/js/element-presets.mjs";
-import { createProfileCards } from "/hub/js/profile-cards.mjs";
+import { addFromTemplate } from "/maple-watch/js/element-presets.mjs";
+import { createProfileCards } from "/maple-watch/js/profile-cards.mjs";
 
 export const OVERLAY_TABS = ["setup", "alerts", "vitals"];
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -32,7 +32,14 @@ export function mountOverlayTab(root, deps) {
   });
   const common = { wide: () => root.getBoundingClientRect().width >= 1250, pictureMs: () => { const f = pr().fps; return f ? 1000 / f : 1e9; }, store, ui, deps, toast, sections: memoryStore, redraw, values, grab: deps.grab, buffs: () => presetBuffs().map((b, i) => ({ id: b.id ?? i + 1, name: b.name })), cap, capHost, goto: (t) => { location.hash = "#" + t; } };
   common.profiles = createProfileCards({ store, deps, toast, redraw, confirm: (title, text, ok) => ask({ title, text, ok }), refresh: () => { redraw(); tabs[tab]?.refresh?.(); } });
-  const tabs = { setup: createSetupTab(common), alerts: createElementsTab(common, "alert"), vitals: createElementsTab(common, "panel") };
+  const tabs = /** @type {Record<string, any>} */ ({ setup: createSetupTab(common), alerts: null, vitals: null });
+  // Alerts and UI share one module that is only fetched when one of those tabs is first opened; until then the tab shows a progress line (retry on error).
+  const waiting = document.createElement("div");
+  let loading = /** @type {any} */ (null);
+  function loadTab() {
+    if (!loading) loading = loadInto(waiting, { label: "Loading the tab", load: () => import("/maple-watch/js/elements-tab.mjs"),
+      render: (m) => { tabs.alerts = m.createElementsTab(common, "alert"); tabs.vitals = m.createElementsTab(common, "panel"); waiting.replaceChildren(); redraw(); if (tab !== "setup") tabs[tab].show?.(); } });
+  }
   /** The old systems follow the document: buff alerts on/off, the HP and MP alerts of the profile, the parse rate, the buff area of the readers. */
   function syncOut() {
     const d = store.doc; if (!store.state.loaded) return;
@@ -66,13 +73,13 @@ export function mountOverlayTab(root, deps) {
     });
     store.history.reset();
   }
-  function show(id = tab) { tab = OVERLAY_TABS.includes(id) ? id : "setup"; tickBars(); redraw(); tabs[tab].show?.(); }
+  function show(id = tab) { tab = OVERLAY_TABS.includes(id) ? id : "setup"; tickBars(); if (!tabs[tab]) loadTab(); redraw(); tabs[tab]?.show?.(); }
   function paint() {
     const t = tabs[tab];
     render(html`<div class="ui-topline">${barSlot}<div class="row"><span class="ui-savestate" role="status" data-state=${ui.status.state}>${ui.status.text}</span>${shareChip(deps, ui, cap())}
         <label class="field" title=${previewLine(pr())}>Preview speed<select class="select" aria-label="Preview speed" @change=${(e) => { pmode = e.target.value; localStorage.setItem("mw.preview", pmode); redraw(); }}>${PREVIEW_MODES.map((m) => html`<option value=${m} ?selected=${m === pmode}>${{ auto: "Auto", low: "Low (1/s)", smooth: "Smooth" }[m]}</option>`)}</select></label></div></div>`, barHost);
-    render(html`<div class="ui-stack">${store.state.loaded ? t.view() : html`<p class="note" role="status">${ui.status.text}</p>`}</div>`, root);
-    if (store.state.loaded) t.after?.();
+    render(html`<div class="ui-stack">${store.state.loaded ? (t ? t.view() : waiting) : html`<p class="note" role="status">${ui.status.text}</p>`}</div>`, root);
+    if (store.state.loaded) t?.after?.();
     fit();
   }
   /** The shell fills the window below whatever sits above it (bars, tabs): its top edge is measured, never guessed. */

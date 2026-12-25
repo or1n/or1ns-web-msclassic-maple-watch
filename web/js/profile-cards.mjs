@@ -1,6 +1,6 @@
 // The Profiles card of each overlay tab: what it saves and how it is put back (shared/js/saved-profiles.mjs draws it).
 import { createProfiles, profilesCard } from "/shared/js/saved-profiles.mjs";
-import { takeElements, putElements, buffSettings, mergeBuffs } from "/hub/js/profile-data.mjs";
+import { takeElements, putElements, buffSettings, mergeBuffs } from "/maple-watch/js/profile-data.mjs";
 
 const HINT = {
   setup: "Saves this tab: watch areas, reading speed, icon size, reader settings and shortcuts.",

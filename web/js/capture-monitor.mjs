@@ -5,7 +5,7 @@ import { createRateMeter, createLagProbe, observePressure, batterySaver } from "
 import { decide, initialState, summarize, statusLine, hiddenWarning, FLOOR_FPS, CEIL_FPS } from "/shared/js/perf-governor.mjs";
 import { clampFps } from "/formulas/overlay-config.mjs";
 import { effectiveFps } from "/formulas/parse-rate.mjs";
-import { setFps, setShed } from "/hub/js/parse-rate-store.mjs";
+import { setFps, setShed } from "/maple-watch/js/parse-rate-store.mjs";
 
 /** @param {{ frames: () => number, readMs: () => number | null }} src frames: running count of delivered frames; readMs: ms one read takes */
 export function startCaptureMonitor({ frames, readMs }) {

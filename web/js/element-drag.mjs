@@ -1,5 +1,5 @@
 // Dragging the key or the text of the selected alert in the preview: each is its own canvas item ("part:<name>:<id>"); the icon stays put.
-import { keepIcon } from "/hub/js/element-place.mjs";
+import { keepIcon } from "/maple-watch/js/element-place.mjs";
 
 const PARTS = [["text", "Text"], ["key", "Key"]];
 export const isPartItem = (id) => typeof id === "string" && id.startsWith("part:");

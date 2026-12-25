@@ -10,12 +10,12 @@ import { resizeFromAnchor, anchorName } from "/shared/js/anchor-box.mjs";
 import { AREA_DEFAULTS } from "/formulas/overlay-v4.mjs";
 import { clampFps } from "/formulas/overlay-config.mjs";
 import { costShare } from "/formulas/parse-rate.mjs";
-import { WATCH_AREAS, areaById, areaLabel, layoutWord } from "/hub/js/watch-areas.mjs";
-import { shareCard } from "/hub/js/share-cta.mjs";
+import { WATCH_AREAS, areaById, areaLabel, layoutWord } from "/maple-watch/js/watch-areas.mjs";
+import { shareCard } from "/maple-watch/js/share-cta.mjs";
 import { setupSteps } from "/shared/js/setup-steps.mjs";
 import { drawSample } from "/shared/js/preview-sample.mjs";
-import { presetBuffs } from "/hub/js/overlay-values.mjs";
-import { rectFractions, readLabel } from "/hub/js/last-read.mjs";
+import { presetBuffs } from "/maple-watch/js/overlay-values.mjs";
+import { rectFractions, readLabel } from "/maple-watch/js/last-read.mjs";
 
 const r1 = (v) => Math.round(v * 10) / 10;
 export const FOUND = { buff: "buff icons", vitals: "status bar", hp: "HP gauge", mp: "MP gauge", exp: "EXP bar", map: "map title" };

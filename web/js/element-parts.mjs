@@ -4,11 +4,11 @@ import { html, nothing } from "/shared/js/view.mjs";
 import { anchorGrid } from "/shared/js/anchor-grid.mjs";
 import { KEY_STYLES, ICON_BORDERS, EDGES } from "/formulas/overlay-v4.mjs";
 import { FONTS } from "/formulas/overlay-v3.mjs";
-import { anchorFromStored, anchorToStored } from "/hub/js/aura-layout.mjs";
-import { setPartOn, part } from "/hub/js/element-kit.mjs";
+import { anchorFromStored, anchorToStored } from "/maple-watch/js/aura-layout.mjs";
+import { setPartOn, part } from "/maple-watch/js/element-kit.mjs";
 import { fieldRow } from "/shared/js/field-row.mjs";
 import { segmented } from "/shared/js/segmented.mjs";
-import { PLACES, placeOf, setPlace, keepIcon, keepPlace } from "/hub/js/element-place.mjs";
+import { PLACES, placeOf, setPlace, keepIcon, keepPlace } from "/maple-watch/js/element-place.mjs";
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const FONT_OPTS = [...FONTS, "maple-game"].map((f) => [f, f === "maple-game" ? "MapleStory (game font)" : cap(f)]);

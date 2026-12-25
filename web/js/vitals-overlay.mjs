@@ -2,7 +2,7 @@
 // and fills the whole window: the design's anchors are relative to this window. Address options: bg=dark (a solid background), sprites=0 (plain numbers).
 import { draw } from "/shared/js/view.mjs";
 import { normalize } from "/formulas/vitals-layout.mjs";
-import { hudView, loadFonts } from "/hub/js/vitals-hud.mjs";
+import { hudView, loadFonts } from "/maple-watch/js/vitals-hud.mjs";
 
 const q = new URLSearchParams(location.search), sprites = q.get("sprites") !== "0";
 if (q.get("bg") === "dark") document.body.classList.add("dark");

@@ -7,11 +7,12 @@ import { html, nothing, fresh } from "/shared/js/view.mjs";
 import { itemIcon } from "/shared/js/item-icon.mjs";
 import { buffSeconds, fmtSeconds as fmtS } from "/shared/js/skill-build.mjs";
 import { lengthOf, applyGameLength } from "./buff-length.mjs";
-import { shareBus } from "/hub/js/watch-bus.mjs";
+import { shareBus } from "/maple-watch/js/watch-bus.mjs";
+import { SHARE_HINTS, isBlack, judgeShare } from "/shared/js/share-check.mjs";
 import { $, AREA, AREA_DEFAULT, COUNT_DEFAULT, FR, ICON, ICON_PX, SW, banner, dragFrom, drawFull, endAlert, frameGrey, frameH, frameW, loop, outlineBox, patchAt, preset, prev, readFrames, save, setArea, setIconPx, set_FR, set_dragFrom, set_frameGrey, set_loop, set_stream, set_useProc, state, stopNags, stream, takeArea, useProc, video } from "./br-core.mjs";
 import { armRecording, cfgOf, discardReview, drawReview, postJson, rec, recCfg, refFromIcon, review, rvOddOnes, rvRepeats, rvSync, rvTrim, saveRecCfg, saveReview, set_recCfg, stopRecording } from "./br-record.mjs";
 import { bgTimer } from "./bg-timer.mjs";
-import { onFps } from "/hub/js/parse-rate-store.mjs";
+import { onFps } from "/maple-watch/js/parse-rate-store.mjs";
 import { periodMs } from "/formulas/parse-rate.mjs";
 import { NH, NW, TICK_MS, TPL, pos, sessionOf, set_was, was } from "./br-match.mjs";
 import { invalidate, set_shareAt, tick } from "./br-match2.mjs";
@@ -252,7 +253,7 @@ $("share").addEventListener("click", async () => {
     // the window is taken at its own size (no scaling, so icons stay sharp), 10 frames a second
     // (a buff's picture changes once a second; 10 a second sees a lost buff within 0.1 s). "Window" sharing, no audio, no cursor.
     const V = { frameRate: { ideal: 20, max: 20 }, cursor: "never", displaySurface: "window" };   // no size: the window's own pixels, never rescaled (rescaling blurs the icons)
-    set_stream(await navigator.mediaDevices.getDisplayMedia({ video: V, audio: false, selfBrowserSurface: "exclude", surfaceSwitching: "include", monitorTypeSurfaces: "exclude" }));
+    set_stream(await navigator.mediaDevices.getDisplayMedia({ video: V, audio: false, ...SHARE_HINTS }));
     const track = stream.getVideoTracks()[0];
     try { track.contentHint = "detail"; await track.applyConstraints({ frameRate: V.frameRate }); } catch {}
     try { await track.applyConstraints({ frameRate: V.frameRate, resizeMode: "none" }); } catch {}
@@ -266,13 +267,31 @@ $("share").addEventListener("click", async () => {
     $("share").disabled = true; $("stop").disabled = false; $("recMap").disabled = false;
     $("shareNote").textContent = reading.on() ? "Watching. Press a Learn button, then click that icon in the preview." : "Shared, not reading. Set the areas, then press Play.";
     set_shareAt(Date.now()); set_loop(bgTimer.every(tick, tickMs)); shareBus.set(stream);
+    checkShare();
   } catch { banner("Sharing was not started"); }
 });
+// is the shared window the game? Asked at the start and every 5 s (the browser can switch the source, MWatch can start later)
+const probe = document.createElement("canvas"); probe.width = 32; probe.height = 18;
+async function checkShare() {
+  let game = null;
+  try { game = (await (await fetch("/api/mwatch/state", { cache: "no-store" })).json()).game || null; } catch {}
+  shareBus.game = game;
+  const track = stream?.getVideoTracks()[0];
+  if (!track) { shareBus.verdict = null; return; }
+  const cx = probe.getContext("2d", { willReadFrequently: true });
+  let black = false;
+  try { cx.clearRect(0, 0, 32, 18); cx.drawImage(FR || video, 0, 0, 32, 18); const px = cx.getImageData(0, 0, 32, 18).data; black = px[3] > 0 && isBlack(px); } catch {}
+  const set = track.getSettings();
+  const was = shareBus.verdict?.text;
+  shareBus.verdict = judgeShare({ surface: set.displaySurface, label: track.label, width: FR?.displayWidth || video.videoWidth, height: FR?.displayHeight || video.videoHeight, black }, game);
+  if (shareBus.verdict.level === "warn" && shareBus.verdict.text !== was) { banner(shareBus.verdict.text); $("shareNote").textContent = shareBus.verdict.text; }
+}
+bgTimer.every(checkShare, 5000); checkShare();
 // ends the screen share completely: the capture, the video element and the watch loop
 function endShare() {
   bgTimer.stop(loop); set_loop(null); stopNags();
   if (stream) stream.getTracks().forEach((t) => { t.removeEventListener("ended", endShare); t.stop(); });
-  shareBus.set(null); video.pause(); video.srcObject = null; set_stream(null); set_frameGrey(null); FR?.close(); set_FR(null);
+  shareBus.verdict = null; shareBus.set(null); video.pause(); video.srcObject = null; set_stream(null); set_frameGrey(null); FR?.close(); set_FR(null);
   $("share").disabled = false; $("stop").disabled = true; $("recMap").disabled = true; $("shareNote").textContent = "Sharing stopped.";
 }
 $("stop").addEventListener("click", endShare);
