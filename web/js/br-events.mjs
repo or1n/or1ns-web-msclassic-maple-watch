@@ -9,13 +9,14 @@ import { buffSeconds, fmtSeconds as fmtS } from "/shared/js/skill-build.mjs";
 import { lengthOf, applyGameLength } from "./buff-length.mjs";
 import { shareBus } from "/hub/js/watch-bus.mjs";
 import { $, AREA, AREA_DEFAULT, COUNT_DEFAULT, FR, ICON, ICON_PX, SW, banner, dragFrom, drawFull, endAlert, frameGrey, frameH, frameW, loop, outlineBox, patchAt, preset, prev, readFrames, save, setArea, setIconPx, set_FR, set_dragFrom, set_frameGrey, set_loop, set_stream, set_useProc, state, stopNags, stream, takeArea, useProc, video } from "./br-core.mjs";
-import { armRecording, cfgOf, drawReview, fixIcon, postJson, rec, recCfg, refFromIcon, review, rvOddOnes, rvRepeats, rvSync, rvTrim, saveRecCfg, saveReview, set_recCfg, set_review, stopRecording } from "./br-record.mjs";
+import { armRecording, cfgOf, discardReview, drawReview, postJson, rec, recCfg, refFromIcon, review, rvOddOnes, rvRepeats, rvSync, rvTrim, saveRecCfg, saveReview, set_recCfg, stopRecording } from "./br-record.mjs";
+import { bgTimer } from "./bg-timer.mjs";
 import { onFps } from "/hub/js/parse-rate-store.mjs";
 import { periodMs } from "/formulas/parse-rate.mjs";
 import { NH, NW, TICK_MS, TPL, pos, sessionOf, set_was, was } from "./br-match.mjs";
-import { set_shareAt, tick } from "./br-match2.mjs";
+import { invalidate, set_shareAt, tick } from "./br-match2.mjs";
 import { SIZES, castAt, castPick, pendingCast, sizeKey, testIcon, useSize } from "./br-digits.mjs";
-import { SKB, bgTimer, drawAll, drawBuffs, drawSkills, openSet, recast, resetWatch } from "./br-ui.mjs";
+import { SKB, drawAll, drawBuffs, drawSkills, openSet, recast, removeBuff, resetWatch } from "./br-ui.mjs";
 // the buff look follows the parse rate (1 to 10 a second; TICK_MS is the fallback): a new rate restarts the watch loop at once while sharing
 let tickMs = TICK_MS;
 onFps((fps) => { tickMs = periodMs(fps); if (loop) { bgTimer.stop(loop); set_loop(bgTimer.every(tick, tickMs)); } });
@@ -55,11 +56,11 @@ $("slots").addEventListener("click", (e) => {
   if (r) {
     if (rec && rec.i === Number(r.dataset.rec)) { stopRecording(); return; }
     if (rec) { banner(`Already recording ${preset().buffs[rec.i].name}: one buff at a time`); return; }
-    if (review && !confirm("Drop the recording that is waiting for review? Its pictures stay in the folder.")) return;
-    set_review(null); drawReview();
+    if (review && !confirm("Drop the recording that is waiting for review? Its folder moves to recordings/_discarded.")) return;
+    discardReview();
     openRecDlg(Number(r.dataset.rec)); return;
   }
-  const d = /** @type {any} */ (e.target).closest("[data-del]"); if (d) { preset().buffs.splice(Number(d.dataset.del), 1); resetWatch(); save(); drawBuffs(); return; }
+  const d = /** @type {any} */ (e.target).closest("[data-del]"); if (d) { removeBuff(Number(d.dataset.del)); return; }
   const b = /** @type {any} */ (e.target).closest("[data-learn]"); if (!b) return;
   if (!stream) { banner("Share the MapleStory window first"); return; }
   pendingLearn = Number(b.dataset.learn); prev.hidden = false; prev.scrollIntoView({ block: "nearest" }); banner(`Now click the ${preset().buffs[pendingLearn].name} icon in the preview`);
@@ -100,9 +101,9 @@ $("tplDlg").addEventListener("close", () => {
   const b = preset().buffs[$("tplDlg").dataset.i], tp = TPL[b.name]; if (!tp) return;
   b.frameLeft = b.frameLeft || {};
   document.querySelectorAll("[data-tpl]").forEach((el) => { const t = tp[/** @type {any} */ (el).dataset.tpl]; const v = Number(/** @type {any} */ (el).value); if (Math.round(t.left) !== v) { b.frameLeft[t.f] = v; t.left = v; } });
-  save(); banner(`${b.name}: frame times saved`);
+  save(); invalidate(b.name); banner(`${b.name}: frame times saved`);
 });
-$("rvDrop").addEventListener("click", () => { set_review(null); drawReview(); });
+$("rvDrop").addEventListener("click", () => discardReview());
 $("review").addEventListener("cancel", (e) => { e.preventDefault(); });   // Esc does not lose a recording: Save or Discard
 // learning: click the icon in the preview; its 24x24 picture is kept
 prev.addEventListener("click", (e) => {
@@ -203,7 +204,7 @@ export function drawCands() {
     const g = $("pjobf").value;
     list = ITEMS.filter((i) => (!g || itemGroup(i) === g) && (!q || unent(i.name).toLowerCase().includes(q)))
       .sort((a, b) => itemGroup(a).localeCompare(itemGroup(b)) || unent(a.name).localeCompare(unent(b.name)))
-      .map((i) => ({ name: unent(i.name), icon: fixIcon(unent(i.name), i.icon_url), group: itemGroup(i), note: fmtDur(i.duration_min * 60), known: i.duration_min * 60 }));
+      .map((i) => ({ name: unent(i.name), icon: i.icon_url, group: itemGroup(i), note: fmtDur(i.duration_min * 60), known: i.duration_min * 60 }));
   } else if (SKB) {
     const cur = wasKind === "skill-line" ? prev : "";
     fresh(html`<option value="">${SKB.line.join(", ")}</option>${SKB.line.map((j) => html`<option value=${j} ?selected=${j === cur}>${j} only</option>`)}`, $("pjobf"));

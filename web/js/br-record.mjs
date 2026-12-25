@@ -2,8 +2,9 @@
 import "./br-core.mjs";
 import { html, nothing, fresh } from "/shared/js/view.mjs";
 import { $, AREA, ICON, ICON_PX, SH, SRC, SW, banner, frameGrey, frameH, frameW, ncc, preset, save, setIconPx, soundSel, state, takeArea } from "./br-core.mjs";
-import { NG, NH, NW, TPL, best, nat, was } from "./br-match.mjs";
-import { lastDarkAt, lumaBase, tctx } from "./br-match2.mjs";
+import { NG, NH, NW, best, forgetSession, nat, noteSession, was } from "./br-match.mjs";
+import { invalidate, lastDarkAt, lumaBase, tctx } from "./br-match2.mjs";
+import { bgTimer } from "./bg-timer.mjs";
 import { setStatus, statusOf } from "./br-digits.mjs";
 import { drawBuffs } from "./br-ui.mjs";
 import { durTable } from "./br-events.mjs";
@@ -13,26 +14,9 @@ import { isFixedLength } from "./buff-length.mjs";
 // A buff icon changes while it runs: the minutes left are drawn small in its bottom-right corner, in the last minute the seconds are drawn
 // big over it, and it greys out. One picture cannot follow that, so each buff is RECORDED once, from cast until it is really gone:
 // its look every second, at the spot where it sits. From those recordings:
-//   - every look is a reference, so a grey icon or one with digits on it is still "up";
-//   - the digits are learned as what they add to the icon (frame minus the fresh icon). That difference is the same on every icon, so one
-//     recorded buff teaches the numbers for all the others (the glyph library), and no text recogniser is needed.
-const LIB_KEY = "msc.mwatch.glyphs.v2";   // v2: minutes are whole minutes left (floor); v1 had them one too high
+//   - every look is a reference, so a grey icon or one with digits on it is still "up".
 // in chunks: spreading a whole full-resolution frame overflows the call stack
 const b64 = (u) => { let t = ""; for (let k = 0; k < u.length; k += 8192) t += String.fromCharCode.apply(null, u.subarray(k, k + 8192)); return btoa(t); };
-const pack = (f) => b64(Uint8Array.from(f, (v) => Math.max(0, Math.min(255, Math.round(v)))));
-const unpack = (s) => Float32Array.from(atob(s), (c) => c.charCodeAt(0));
-const packRes = (f) => pack(Float32Array.from(f, (v) => v / 2 + 128));          // differences run -255..255
-const unpackRes = (s) => Float32Array.from(unpack(s), (v) => (v - 128) * 2);
-let LIB = (() => { try { return JSON.parse(localStorage.getItem(LIB_KEY)) || { min: {}, sec: {} }; } catch { return { min: {}, sec: {} }; } })();
-const saveLib = () => { try { localStorage.setItem(LIB_KEY, JSON.stringify(LIB)); } catch {} };
-// add one example to a running average: { r: packed average difference, n: how many examples }
-function learnGlyph(kind, value, res) {
-  const cur = LIB[kind][value], n = cur?.n || 0, avg = cur ? unpackRes(cur.r) : new Float32Array(res.length);
-  for (let i = 0; i < res.length; i++) avg[i] = (avg[i] * n + res[i]) / (n + 1);
-  LIB[kind][value] = { r: packRes(avg), n: n + 1 };
-}
-// the time an icon shows: its difference from the fresh icon, against the learned digits (big seconds first, then the minutes corner)
-// is this patch still the buff? any recorded look, the last look seen here, or the clean top-left part of the icon
 
 // ---- recording one buff: press Record, then cast it ----
 // Every second the spot is captured, also when it no longer looks like the buff (digits and greying change it), so nothing is cut short.
@@ -94,11 +78,20 @@ export function beginRecording() {
   if (!rec) return;
   disarm();
   const b = preset().buffs[rec.i];
-  Object.assign(rec, { armed: false, t0: Date.now(), start: 0, every: rec.cfg.every, session: `${stamp()}_${(b.name || "buff").replace(/[^A-Za-z0-9]+/g, "-")}` });
-  b.session = rec.session; save();
+  Object.assign(rec, { armed: false, t0: Date.now(), start: 0, every: rec.cfg.every, b, prev: b.session || null, posts: [], session: `${stamp()}_${(b.name || "buff").replace(/[^A-Za-z0-9]+/g, "-")}` });
+  noteSession(rec.session); b.session = rec.session; save();
   banner(`Recording ${b.name}: ${rec.cfg.secs} s, a picture every ${rec.cfg.every} ms`);
-  clearInterval(recTimer); recTimer = setInterval(recCapture, rec.cfg.every); recCapture(); drawBuffs();
+  // a worker's timer: with the game in front, the page's own timers drop to about one a second
+  bgTimer.stop(recTimer); recTimer = bgTimer.every(recCapture, rec.cfg.every); recCapture(); drawBuffs();
 }
+/** A recording that is not kept: the buff goes back to the folder it had, and the new folder is moved to recordings/_discarded on the hub. */
+export function dropRecording(r) {
+  if (!r?.session) return;
+  if (r.b.session === r.session) { r.b.session = r.prev; save(); }
+  forgetSession(r.session); invalidate(r.b.name);
+  Promise.all(r.posts).then(() => postJson("/api/mwatch/prune", { session: r.session, discard: true }));
+}
+export function discardReview() { if (review) dropRecording(review); review = null; drawReview(); }
 // one picture: find the icon first (it may take a moment to show up after the cast), then always the same spot
 // The whole icon, whatever the game resolution: the area is pictured before the cast (rec.base); after it, the pixels that
 // changed form a square-ish shape, and that shape (with its black outline) is the buff icon. It is saved at full resolution.
@@ -158,7 +151,6 @@ function clearEdges(c) {
 }
 // the same at matching size: 1 = part of the icon
 const iconMask = (p) => Uint8Array.from(edgeMask(p, ICON, ICON), (v) => 1 - v);
-const maskOf = (b) => b?.mask ? Uint8Array.from(atob(b.mask), (c) => c.charCodeAt(0)) : null;
 // no Learn step: a buff that has its skill or item icon from the files is matched by that picture until it is recorded
 export function refFromIcon(b) {
   const im = new Image(); im.crossOrigin = "anonymous";
@@ -168,15 +160,9 @@ export function refFromIcon(b) {
 }
 for (const p of state.presets) for (const b of p.buffs) if (!b.ref && b.icon) refFromIcon(b);
 // buffs learned before the mask existed: work out the icon's outline now, and cut the background off its saved picture
-// The item list has the Warrior and Speed Potion pictures the wrong way round (in the game Warrior Potion is the purple one,
-// Speed Potion the red one): fixed here for the list and for buffs added before.
-// The two potions' pictures were once swapped here because the web sources had their ids mixed up. The game's own files are right (Warrior 2002000 purple,
-// Speed 2002004 red), so nothing is swapped any more; a buff saved with a swapped picture is repaired below once the game's list is loaded.
-const ICON_SWAP = {};
-export const fixIcon = (name, icon) => { const f = ICON_SWAP[name]; return f && icon && String(icon).includes(f[0] + ".png") ? String(icon).replace(f[0] + ".png", f[1] + ".png") : icon; };
 const ownSrc = (icon) => (/^https?:\/\/(?:www\.)?(?:meowdb\.com|cdn\.meowdb\.com|maplestory\.io)\//.test(String(icon || "")) ? "/api/icon?src=" + encodeURIComponent(icon) : icon);   // old saved pictures go through the hub, which answers with the game extract
 for (const p of state.presets) for (const b of p.buffs) {
-  if (b.icon) { const f = ownSrc(fixIcon(b.name, b.icon)); if (f !== b.icon) { b.icon = f; save(); } }
+  if (b.icon) { const f = ownSrc(b.icon); if (f !== b.icon) { b.icon = f; save(); } }
   if (b.ref && !b.mask) b.mask = b64(Uint8Array.from(iconMask(Float32Array.from(b.ref))));
   if (b.full && !b.fullClean) { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d", { willReadFrequently: true }).drawImage(im, 0, 0); clearEdges(c); b.full = c.toDataURL("image/png"); b.fullClean = true; save(); drawBuffs(); }; im.src = b.full; }
 }
@@ -198,7 +184,7 @@ function recCapture() {
   const changed = !!box, k = rec.frames.length;
   const file = `f${String(k + 1).padStart(4, "0")}_${secs.toFixed(1)}s${changed ? "" : "_gone"}.png`;
   rec.frames.push({ t: now, p: patchBox(rec.box), img: cropNative(rec.box, 1).toDataURL("image/png"), match: changed, file });
-  postJson("/api/mwatch/frame", { session: rec.session, file, png: cropNative(rec.box, 4).toDataURL("image/png") });
+  rec.posts.push(postJson("/api/mwatch/frame", { session: rec.session, file, png: cropNative(rec.box, 4).toDataURL("image/png") }));
   if (changed) rec.miss = 0; else rec.miss++;
   setStatus(i, "on", `rec ${Math.round(secs)}/${rec.cfg.secs} s · icon ${nativeBox(rec.box).s} px${changed ? "" : ` · gone ${rec.miss}`}`);
 }
@@ -206,18 +192,18 @@ export function recordTick(b, i) { if (rec?.armed) setStatus(i, "grey", `press $
 // end the recording and open the review; trailing frames without the buff start unticked, all others ticked
 export function stopRecording() {
   if (!rec) return;
-  clearInterval(recTimer); recTimer = null; disarm();
+  bgTimer.stop(recTimer); recTimer = null; disarm();
   const r = rec; rec = null;
-  if (r.armed || !r.frames.length) { drawBuffs(); banner("Recording stopped: no frames"); return; }
+  if (r.armed || !r.frames.length) { dropRecording(r); drawBuffs(); banner("Recording stopped: no frames"); return; }
   let lastHit = -1; r.frames.forEach((f, k) => { if (f.match) lastHit = k; });
   r.frames.forEach((f, k) => { f.keep = k <= lastHit; });
   review = r; drawBuffs(); drawReview();
-  banner(`${preset().buffs[r.i].name}: ${r.frames.length} frames captured. Check them, then Save.`);
+  banner(`${r.b.name}: ${r.frames.length} frames captured. Check them, then Save.`);
 }
 export function drawReview() {
   const box = $("review"); if (!review) { if (box.open) box.close(); return; }
   if (!box.open) box.showModal();
-  const b = preset().buffs[review.i], fr = review.frames, t0 = fr[0]?.t || 0;
+  const b = review.b, fr = review.frames, t0 = fr[0]?.t || 0;
   const step = review.every || 1000, kept = fr.filter((f) => f.keep && !f.deleted);
   const end = kept.length ? kept[kept.length - 1].t + step : 0, span = kept.length ? Math.round((end - kept[0].t) / 1000) : 0;
   let gaps = 0;
@@ -236,13 +222,15 @@ export function drawReview() {
   $("reviewGaps").textContent = (gaps ? `${gaps} pictures missed (shown as gaps)` : "No missed pictures") + (review.session ? ` · folder ${review.session}` : "");
 }
 export function saveReview() {
-  const b = preset().buffs[review.i], fr = review.frames.filter((f) => f.keep && !f.deleted);
+  const r = review, b = r.b, fr = r.frames.filter((f) => f.keep && !f.deleted);
   if (fr.length < 2) { banner("Keep at least two frames"); return; }
   // the whole icon as recorded: its picture (outline included) becomes what the buff is recognised by, at its real size
   if (review.box) { const px = Math.round((review.box.s - 2) * ICON_PX / ICON); b.ref = Array.from(fr[0].p); b.full = fr[0].img; b.px = px; setIconPx(px); }
   b.mask = b64(Uint8Array.from(iconMask(fr[0].p))); b.fullClean = true;
   finishRecording(b, fr, fr[0].t, review.pos, review.every || 1000);
-  delete TPL[b.name];
+  invalidate(b.name);
+  // only the kept pictures are learned: the others are moved aside on the hub, then the buff loads its frames again
+  Promise.all(r.posts).then(() => postJson("/api/mwatch/prune", { session: r.session, keep: fr.map((f) => f.file) })).then(() => invalidate(b.name));
   review = null; drawReview();
 }
 // smart helpers for the review
@@ -262,18 +250,10 @@ export async function rvSync() {
   } catch { banner("Could not read the folder"); }
 }
 function finishRecording(b, fr, start, posAt, step = 1000) {
-  // every kept frame now knows how long was left
-  const end = fr[fr.length - 1].t + step, total = (end - start) / 1000, base = fr[0].p, m = maskOf(b);
-  const rec = { start, pos: posAt };
-  for (const f of fr) {
-    const left = (end - f.t) / 1000, res = Float32Array.from(f.p, (v, k) => (v - base[k]) * (m ? m[k] : 1));
-    if (left >= 60) learnGlyph("min", Math.floor(left / 60), res); else learnGlyph("sec", Math.max(1, Math.round(left)), res);
-  }
-  saveLib();
-  // looks to recognise it by: one every 15 s, and every second of the last minute
-  b.looks = fr.filter((f) => (end - f.t) / 1000 <= 62 || Math.round((f.t - rec.start) / 1000) % 15 === 0).map((f) => pack(f.p));
-  b.base = pack(base); if (!isFixedLength(b, durTable(b))) b.duration = Math.round(total); b.pos = rec.pos;   // a short recording never shortens a known buff
-  banner(`${b.name}: saved ${b.duration} s, ${b.looks.length} looks; digit library ${Object.keys(LIB.min).length} minute and ${Object.keys(LIB.sec).length} second glyphs`);
+  const total = (fr[fr.length - 1].t + step - start) / 1000;
+  delete b.looks; delete b.base;   // old stored pictures nothing reads any more
+  if (!isFixedLength(b, durTable(b))) b.duration = Math.round(total); b.pos = posAt;   // a short recording never shortens a known buff
+  banner(`${b.name}: saved ${b.duration} s from ${fr.length} frames`);
   save(); drawBuffs();
 }
 

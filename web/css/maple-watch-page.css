@@ -11,15 +11,12 @@ button:disabled { opacity:.5; cursor:default; }
 select, input { background:transparent; border:1px solid var(--line); border-radius:8px; padding:.3rem .5rem; min-width:0; }
 input[type=range] { padding:0; accent-color:var(--accent); }
 input[type=number] { width:6rem; }
-.slot { display:grid; grid-template-columns: 1fr auto auto auto auto; gap:.5rem; align-items:center; }
-.slot .nm { display:flex; gap:.5rem; align-items:center; min-width:0; }
 .perf { display: grid; gap: 3px; margin: 6px 0; }
 .perf-row { display: grid; grid-template-columns: 7.5rem 1fr; gap: 10px; align-items: baseline; }
 .perf-row > b { opacity: .7; font-weight: 600; text-transform: uppercase; font-size: .72rem; letter-spacing: .04em; }
 .perf-v { display: inline-block; padding: 0 6px; border-radius: 4px; background: rgb(255 255 255 / 0.0706); }
 .perf-row i { opacity: .35; font-style: normal; }
 .keycap, .buffs .nm img.keycap { width:auto; height:36px; image-rendering:pixelated; vertical-align:middle; }   /* the key picture at its real game size: whole pixels, never squeezed into the 28 px icon box */
-.slot img { width:24px; height:24px; image-rendering:pixelated; flex:none; }
 .look { height:20px; image-rendering:pixelated; border:1px solid var(--line); border-radius:4px; background:rgb(0 0 0 / 0.3333); }
 .status { font-weight:700; font-variant-numeric:tabular-nums; min-width:7rem; text-align:right; }
 .on { color:var(--good); } .grey { color:var(--muted); } .gone { color:var(--warn); }
@@ -60,15 +57,10 @@ dialog.dlg::backdrop { background:rgba(0,0,0,.45); }
 .tg[aria-pressed=true] { border-color:var(--good); color:var(--good); }
 .tg[aria-pressed=false] { color:var(--muted); text-decoration:line-through; }
 .tgs { display:flex; gap:.25rem; flex-wrap:wrap; }
-.bset td { background:rgb(0 0 0 / 0.0784); }
-.bset .grid { display:flex; flex-wrap:wrap; gap:.75rem 1rem; align-items:end; }
-.bset input[data-hk] { width:8rem; }
 .iconbtn { padding:.35rem; line-height:0; display:inline-grid; place-items:center; }
 .buffs { border:1px solid var(--line); border-radius:10px; border-collapse:separate; border-spacing:0; overflow:hidden; }
 .buffs td + td, .buffs th + th { border-left:1px solid var(--line); }
 .buffs thead th { background:rgb(0 0 0 / 0.1020); }
-.al { display:grid; gap:.35rem; } .al2 { display:flex; gap:.5rem; } .al2 label { display:flex; align-items:center; gap:.3rem; font-size:.75rem; }
-.al2 select { padding:.1rem .3rem; font-size:.75rem; }
 .buffs kbd { border:1px solid var(--line); border-radius:4px; padding:0 .3rem; font:inherit; font-size:.72rem; }
 .buffs th { text-align:left; font-size:.75rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); font-weight:600; padding:.3rem .5rem; border-bottom:1px solid var(--line); }
 .buffs td { padding:.45rem .5rem; border-bottom:1px solid var(--line); vertical-align:middle; }
@@ -97,10 +89,6 @@ button.danger:hover { border-color:var(--warn); color:var(--warn); }
    the buffs stack on the right; narrower than 72rem every card takes the full width, one under the other */
 @media (min-width: 72rem) { main { max-width: 132rem; } }
 @media (max-width: 72rem) { #watch-grid.bento-grid > * { grid-column: 1 / -1 !important; } }
-/* the buffs as cards, as many side by side as fit (two on a normal wide window) */
-.bmid { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; justify-content: space-between; }
-.design-frame { width:100%; border:0; min-height:80vh; background:transparent; }
-.full-canvas { width:100%; height:auto; max-width:100%; border:1px solid var(--line); border-radius:6px; cursor:crosshair; touch-action:none; }
 /* the cards wait (invisible, still in place) until the shared grid has arranged them: no jump when it does */
 #watch-grid:not(.bento-grid) > .tile-surface { visibility: hidden; }
 
@@ -111,3 +99,18 @@ button.danger:hover { border-color:var(--warn); color:var(--warn); }
 /* the Vitals hosts are flattened into the shared grid (display: contents is set by the bento code); a hidden one stays hidden */
 .mw-flat[hidden] { display: none !important; }
 #designDet > summary { cursor: pointer; }
+
+/* The page fitted to the window: rules for this page's own parts (generic ones live in shared/design) */
+@media (min-width: 1280px) { #sessionsHost.ui-shell-pages { column-count: 2; column-width: auto; } }
+body[data-shell="fit"] #watch-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)) !important; align-content: start; }
+body[data-shell="fit"] #watch-grid > :is(nav, #overlayHost, #sessionsHost) { grid-column: 1 / -1 !important; min-inline-size: 0; }
+body:not([data-tab="setup"]) #watch-grid > #cPreset { display: none; }
+/* The preset card under Setup: the whole width, the preset on the left and the skills beside it on wide screens (the shared grid wraps the card body in .tile__body) */
+body[data-shell="fit"][data-tab="setup"] #watch-grid > #cPreset { grid-column: 1 / -1 !important; }
+@media (min-width: 1280px) {
+  body[data-tab="setup"] #cPreset > .tile__body { display: grid; grid-template-columns: minmax(18rem, 1fr) minmax(0, 2fr); grid-template-rows: auto auto 1fr; gap: var(--space-3) var(--space-5); align-items: start; align-content: start; }
+  body[data-tab="setup"] #cPreset > .tile__body > :is(.row, .form-grid) { grid-column: 1; }
+  body[data-tab="setup"] #cPreset > .tile__body > #pskWrap { grid-column: 2; grid-row: 1 / span 3; min-inline-size: 0; }
+}
+/* a rounding pixel must not raise a sideways scrollbar */
+body[data-shell="fit"] #watch-grid#watch-grid { overflow-x: hidden; }

@@ -1,4 +1,4 @@
-/* Maple Watch: the look of the HP / MP / EXP, Rules and Map tabs. Generated once from vitals.css with every rule scoped to .mw-host,
+/* Maple Watch: the look of the HP / MP / EXP, Rules and Map tabs. Every rule is scoped to .mw-host,
    so it cannot touch the Buffs tab. Sprites are drawn with image-rendering: pixelated: sharp at any scale, whole steps not required. */
 .mw-host { --hp:var(--ms-bad); --mp:var(--ms-info); --xp:var(--ms-gold); display:grid; gap:1rem; }
 .mw-host[hidden] { display:none; }

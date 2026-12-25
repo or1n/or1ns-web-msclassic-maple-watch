@@ -1,24 +1,36 @@
-import { reading } from "/hub/js/reading-gate.mjs";
-import { padArea } from "/hub/js/pin-area.mjs";
+import { reading } from "./reading-gate.mjs";
+import { padArea } from "./pin-area.mjs";
 // Map reader (M11): the current map from the minimap panel in the shared game window picture. No game memory, no injection: pixels only.
 // The page's capture hands over the whole window once per tick (`getFrame`, e.g. capture.full()); this crops the top-left part, a worker finds
 // the panel (cached after the first hit), reads the two-line title and compares the picture with the extract's map sprites.
 //   const mr = createMapReader({ getFrame: () => cap.full(), onChange: (m) => ... }); await mr.start();
 //   mr.current -> { id, name, street, confidence } | null
 // A new map counts after two equal reads in a row (one stray misread never switches the map). Uncertain reads are null.
-import { workerUrl } from "/shared/js/worker-url.mjs";
-import { createMapVote } from "/hub/js/map-vote.mjs";
-import { readRecord } from "/hub/js/last-read.mjs";
+import { workerUrl } from "../../../../../shared/js/worker-url.mjs";
+import { createMapVote } from "./map-vote.mjs";
+import { readRecord } from "./last-read.mjs";
 
 export const MAP_READ_MS = 1000;   // a map change needs checking about once per second
 
-export function createMapReader({ getFrame, onChange = () => {}, intervalMs = MAP_READ_MS, minConfidence = 0.7, onStatus = () => {} } = /** @type {any} */ ({})) {
+export const WORKER_TIMEOUT_MS = 15_000;   // a read or a start that takes this long means the worker is gone
+export function createMapReader({ getFrame, onChange = () => {}, intervalMs = MAP_READ_MS, minConfidence = 0.7, onStatus = () => {}, fetchFn = (url) => fetch(url), makeWorker = () => new Worker(workerUrl("/hub/map-worker.js"), { type: "module" }) } = /** @type {any} */ ({})) {
+  let gen = 0, starting = false, abort = /** @type {null | (() => void)} */ (null);
   /** @type {Worker | null} */ let worker = null; let timer = 0, busy = false, seq = 0, ready = false, panel = null, miss = 0, layout = "", bar = null, hint = /** @type {{x:number,y:number,w:number,h:number} | null} */ (null);
   /** @type {null | { id: number, name: string, street: string, confidence: number }} */ let current = null;
   const stat = { reads: 0, ms: 0, panel: false, last: "not started" };
   const say = (t) => { stat.last = t; onStatus({ ...stat }); };
 
-  async function json(url) { const r = await fetch(url); if (!r.ok) throw new Error(`${url} ${r.status}`); return r.json(); }
+  /** Waits for one reply of `w` that `match` accepts; null on a worker error, a timeout or stop(). */
+  function reply(w, match, send) {
+    return new Promise((res) => {
+      const done = (v) => { clearTimeout(t); w.removeEventListener("message", onMessage); w.removeEventListener("error", onError); abort = null; res(v); };
+      const onMessage = (e) => { if (match(e.data)) done(e.data); }, onError = () => done(null), t = setTimeout(() => done(null), WORKER_TIMEOUT_MS);
+      abort = () => done(null);
+      w.addEventListener("message", onMessage); w.addEventListener("error", onError); send();
+    });
+  }
+
+  async function json(url) { const r = await fetchFn(url); if (!r.ok) throw new Error(`${url} ${r.status}`); return r.json(); }
 
   // a majority vote over the last reads, hold-last-good for 20 s, fuzzy snapping to the map list (map-vote.mjs)
   const vote = createMapVote({ floor: minConfidence });
@@ -45,7 +57,10 @@ export function createMapReader({ getFrame, onChange = () => {}, intervalMs = MA
       const R = region(cv), ctx = cv.getContext("2d", { willReadFrequently: true }) || null;
       const d = ctx ? ctx.getImageData(R.x, R.y, R.w, R.h) : null; if (!d) { say("picture not readable"); return; }
       const id = ++seq, rel = panel ? { ...panel, x: panel.x - R.x, y: panel.y - R.y, right: panel.right - R.x, tab: { ...panel.tab, x: panel.tab.x - R.x, y: panel.tab.y - R.y } } : null;
-      const out = await new Promise((res) => { const h = (e) => { if (e.data.type === "read" && e.data.id === id) { worker?.removeEventListener("message", h); res(e.data); } }; worker.addEventListener("message", h); worker.postMessage({ type: "read", id, rgba: d.data.buffer, w: R.w, h: R.h, panel: rel }, [d.data.buffer]); });
+      const w = worker, g = gen;
+      const out = await reply(w, (m) => m.type === "read" && m.id === id, () => w.postMessage({ type: "read", id, rgba: d.data.buffer, w: R.w, h: R.h, panel: rel }, [d.data.buffer]));
+      if (g !== gen) return;
+      if (!out) { say("the map reader stopped answering"); shut(); return; }   // the next share starts a new one
       stat.reads++; stat.ms = out.ms;
       if (out.layout === "closed" && out.bar) { bar = { x: out.bar.x + R.x, y: out.bar.y + R.y, w: out.bar.w, h: out.bar.h, right: out.bar.orange.x + out.bar.orange.w + R.x }; layout = "closed"; panel = null; miss = 0; stat.panel = true; }
       else if (out.panel) { layout = "open"; bar = null; panel = { ...out.panel, x: out.panel.x + R.x, y: out.panel.y + R.y, right: out.panel.right + R.x, tab: { ...out.panel.tab, x: out.panel.tab.x + R.x, y: out.panel.tab.y + R.y } }; miss = 0; stat.panel = true; }
@@ -53,6 +68,8 @@ export function createMapReader({ getFrame, onChange = () => {}, intervalMs = MA
       lastFrame = { w: cv.width, h: cv.height }; accept(out.read); say(out.read ? `${out.read.name} (${Math.round(out.read.confidence * 100)} %)` : out.layout ? `${out.layout === "closed" ? "title bar" : "minimap panel"} found, map not certain` : "map title not found");
     } catch (e) { say(`error: ${/** @type {any} */ (e).message}`); } finally { busy = false; }
   }
+
+  function shut() { gen++; abort?.(); clearInterval(timer); timer = 0; worker?.terminate(); worker = null; ready = false; panel = null; busy = false; starting = false; }
 
   return {
     get current() { return current; },
@@ -66,15 +83,22 @@ export function createMapReader({ getFrame, onChange = () => {}, intervalMs = MA
     setHint(r) { hint = r && r.w > 0.01 && r.h > 0.01 ? padArea(r, 0.25) : null; },
     /** Loads the map list and the picture signatures, starts the worker and the 1 s timer. Missing signatures: the title alone is used. */
     async start() {
-      if (worker) return;
-      const [maps, sprites] = await Promise.all([json("/data/game/maps.json"), json("/data/game/minimap-signatures.json").catch(() => [])]);
-      vote.setMaps(maps.map((m) => ({ id: m.id, name: m.name, street: m.street || "" }))); worker = new Worker(workerUrl("/hub/map-worker.js"), { type: "module" });
-      await new Promise((res) => { /** @type {Worker} */ (worker).onmessage = (e) => { if (e.data.type === "ready") res(0); }; /** @type {Worker} */ (worker).postMessage({ type: "init", maps: maps.map((m) => ({ id: m.id, name: m.name, street: m.street || "" })), sprites }); });
-      ready = true; say("reading"); timer = /** @type {any} */ (setInterval)(tick, intervalMs); tick();
+      if (worker || starting) return;
+      starting = true; const g = ++gen;
+      try {
+        const [maps, sprites] = await Promise.all([json("/data/game/maps.json"), json("/data/game/minimap-signatures.json").catch(() => [])]);
+        if (g !== gen) return;   // stopped while loading
+        const list = maps.map((m) => ({ id: m.id, name: m.name, street: m.street || "" }));
+        vote.setMaps(list); const w = (worker = makeWorker());
+        const up = await reply(w, (m) => m.type === "ready", () => w.postMessage({ type: "init", maps: list, sprites }));
+        if (g !== gen) return;
+        if (!up) { say("the map reader did not start"); shut(); return; }
+        ready = true; starting = false; say("reading"); timer = /** @type {any} */ (setInterval)(tick, intervalMs); tick();
+      } catch (e) { if (g === gen) { shut(); say(`error: ${/** @type {any} */ (e).message}`); } }
     },
     /** The reading rate changed (the page's parse rate): a new timer period, applied at once while reading. */
     setIntervalMs(ms) { intervalMs = Math.max(100, Number(ms) || MAP_READ_MS); vote.setRate(1000 / intervalMs); if (timer && ready) { clearInterval(timer); timer = /** @type {any} */ (setInterval)(tick, intervalMs); } },
-    stop() { clearInterval(timer); worker?.terminate(); worker = null; ready = false; panel = null; say("stopped"); },
+    stop() { shut(); say("stopped"); },
     tick,
     /** Forget the map (a new share, a new character). */
     reset() { vote.reset(); current = null; panel = null; bar = null; layout = ""; miss = 0; },

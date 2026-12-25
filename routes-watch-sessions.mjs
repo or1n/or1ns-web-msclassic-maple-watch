@@ -5,6 +5,7 @@ import { createPrefDocs, cleanProfile } from "../hub/lib/prefs-doc.mjs";
 import { normalizeAlerts, restoreItems } from "./formulas/vitals-alert.mjs";
 import * as T from "../hub/lib/training-sessions.mjs";
 import { broadcast } from "./routes-live.mjs";
+import { otherPageIgnored } from "./formulas/vitals-push.mjs";
 
 const PROFILE = s.optional(s.string({ min: 1, max: 40, pattern: /^[a-z0-9_-]{1,40}$/ }));
 const DOC = "maple-watch-alerts";   // not in DOC_APPS: only the validated route below writes it
@@ -13,6 +14,15 @@ const prof = (v) => cleanProfile(v) || "default";
 const qProfile = (c) => prof(c.url.searchParams.get("profile"));
 const ALERT = s.object({ on: s.optional(s.bool()), below: s.optional(s.int({ min: 1, max: 99 })), itemId: s.optional(s.int({ min: 0, max: 999999999 })), key: s.optional(s.string({ max: 12 })), text: s.optional(s.string({ max: 40 })) });
 
+// Which page's ticks count, per profile (in memory). Two open pages read the same game, so only one may add its EXP.
+const tickOwner = new Map();
+function otherPage(db, profile, body, now) {
+  let byProfile = tickOwner.get(db); if (!byProfile) tickOwner.set(db, (byProfile = new Map()));
+  const o = byProfile.get(profile), has = !!(body.exp || body.drops?.length);
+  if (o && otherPageIgnored({ sharing: true, id: o.id, at: o.at, has: true }, { id: body.page, has }, now)) return true;
+  if (body.page) byProfile.set(profile, { id: body.page, at: now });
+  return false;
+}
 function pauseRoute(req, res, c, fn) {
   const profile = prof(c.body.profile), session = fn(c.db, profile, Date.now());
   broadcast("app", "session", { profile, paused: !!session?.paused });
@@ -45,8 +55,13 @@ export const sessionRoutes = createRouteTable()
   .add({ method: "POST", path: "/api/sessions/resume", limit: 1024, summary: "Resume a paused session { profile? }: paused time is left out of the elapsed time; resuming when not paused is harmless. Pushed as SSE event session { paused }.", body: s.object({ profile: PROFILE }),
     handler: (req, res, c) => pauseRoute(req, res, c, T.resume) })
   .add({ method: "POST", path: "/api/sessions/tick", limit: 8192, summary: "Add EXP gained (a delta) and drops to the running session { profile?, exp?, drops?: [{ itemId, qty }] } (at most 50 drops).",
-    body: s.object({ profile: PROFILE, exp: s.optional(s.int({ min: 0, max: 2000000000 })), drops: s.optional(s.array(s.object({ itemId: s.int({ min: 1, max: 999999999 }), qty: s.int({ min: 1, max: 100000 }) }), { max: 50 })) }),
-    handler: (req, res, c) => { const session = T.tick(c.db, prof(c.body.profile), { exp: c.body.exp ?? 0, drops: c.body.drops ?? [] }, Date.now()); return c.send(req, res, 200, session?.paused ? { session, paused: true } : { session }); } })
+    body: s.object({ profile: PROFILE, page: s.optional(s.string({ max: 16, pattern: /^[a-z0-9]{1,16}$/ })), exp: s.optional(s.int({ min: 0, max: 2000000000 })), drops: s.optional(s.array(s.object({ itemId: s.int({ min: 1, max: 999999999 }), qty: s.int({ min: 1, max: 100000 }) }), { max: 50 })) }),
+    handler: (req, res, c) => {
+      const profile = prof(c.body.profile), now = Date.now();
+      if (otherPage(c.db, profile, c.body, now)) return c.send(req, res, 200, { session: null, ignored: "another page is counting" });
+      const session = T.tick(c.db, profile, { exp: c.body.exp ?? 0, drops: c.body.drops ?? [] }, now);
+      return c.send(req, res, 200, session?.paused ? { session, paused: true } : { session });
+    } })
   .add({ method: "GET", path: "/api/sessions", summary: "Sessions of a profile, newest first (?profile=&map=<id>&limit=50, at most 200), with EXP per hour, time, paused (bool), pausedSeconds and drops.",
     handler: (req, res, c) => { const m = Number(c.url.searchParams.get("map")); return c.send(req, res, 200, { sessions: T.list(c.db, qProfile(c), { mapId: c.url.searchParams.get("map") && Number.isInteger(m) ? m : null, limit: Number(c.url.searchParams.get("limit")) || 50 }, Date.now()) }); } })
   .add({ method: "GET", path: "/api/sessions/maps", summary: "Totals per map for a profile (?profile=): sessions, seconds, EXP and average EXP per hour.",

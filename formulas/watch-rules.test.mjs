@@ -8,7 +8,7 @@ const rules = (o = {}) => normalize({ rules: { keysEnabled: o.keys, list: [{ id:
 
 test("settings: complete, bounded, keys off by default", () => {
   const n = normalize(null);
-  assert.equal(n.rules.keysEnabled, false); assert.equal(n.vitals.windowMs, 300_000); assert.equal(n.scale, 1);
+  assert.equal(n.rules.keysEnabled, false); assert.equal(n.vitals.windowMs, 0); assert.equal(n.scale, 1);   // 0 = the whole session
   assert.equal(normalize({ scale: 3.51 }).scale, 3.51); assert.equal(normalize({ scale: 99 }).scale, 8);
   assert.equal(normalize({ rules: { list: [{ area: "x", press: { enabled: "yes" } }] } }).rules.list[0].press.enabled, false);
   assert.equal(keyFor("Main Char!"), "msclassic.maplewatch.v1.main-char-"); assert.equal(keyFor(""), "msclassic.maplewatch.v1.default");

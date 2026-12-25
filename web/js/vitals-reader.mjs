@@ -249,10 +249,13 @@ function view() {
 let app = null;
 /** What the host page gives this reader: its share request, the saved options and who wants to know the latest numbers. */
 /** @type {{ requestShare: (...a: any[]) => any, requestStop: (...a: any[]) => any, setVitals: (v?: any) => void, vitals: () => any, onReading: (r?: any, now?: number) => void, onTick: (r?: any, now?: number) => void, [k: string]: any }} */
-let H = { requestShare() {}, requestStop() {}, setVitals() {}, onTick() {}, vitals: () => ({ windowMs: 300_000, sprites: true }), onReading() {} };
+let H = { requestShare() {}, requestStop() {}, setVitals() {}, onTick() {}, vitals: () => ({ windowMs: 0, sprites: true }), onReading() {} };
+/** The EXP numbers of the running session (formulas/exp.mjs stats), or null. */
+export const expStats = () => S.stats;
 export function mountVitals(root, hooks) {
   H = { ...H, ...hooks }; app = root;
-  const o = H.vitals(); S.windowMs = o.windowMs === 300_000 ? 0 : o.windowMs;   // the old 5 min default becomes the whole session S.sprites = o.sprites; tracker.setWindow(S.windowMs);
+  const o = H.vitals(); S.windowMs = o.windowMs;   // 0 = the whole session (formulas/watch-settings.mjs moves the old default there)
+  S.sprites = o.sprites; tracker.setWindow(S.windowMs);
   boot(); render();
   let stopStep = () => {}; onFps((fps) => { stopStep(); stopStep = ticker(step, periodMs(fps)); S.fps = fps; });   // the reading follows the parse rate (1 to 10 a second), restarted when it changes
   ticker(everySecond, 1000);

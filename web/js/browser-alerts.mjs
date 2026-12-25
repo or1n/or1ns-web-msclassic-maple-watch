@@ -2,6 +2,7 @@
 import { renderDocument } from "/hub/overlay-element.mjs";
 import { appOwns } from "/hub/js/output.mjs";
 import { readingsOf, stepAlerts } from "/hub/js/alert-watch.mjs";
+import { bgTimer } from "./bg-timer.mjs";
 
 /**
  * @param {{ doc: () => any, values: (pick?: number) => any, reading: () => any, sharing: () => boolean, perHour: () => number | null,
@@ -27,5 +28,5 @@ export function startBrowserAlerts(deps) {
     ctx.clearRect(0, 0, W, H);
     if (ids.size) renderDocument(ctx, W, H, doc, deps.values(gone[0] ?? 0), { visible: ids, t: now, t0: Object.fromEntries(since) });
   };
-  return setInterval(step, 100);
+  return bgTimer.every(step, 100);   // a worker's timer: the game is in front when these matter
 }

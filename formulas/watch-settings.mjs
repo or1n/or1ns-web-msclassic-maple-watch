@@ -3,7 +3,9 @@
 // the "msclassic." prefix is synced to the hub by shared/js/central-store.mjs, so it follows the player across browsers.
 
 export const VERSION = 1;
-export const RATE_WINDOWS = [60_000, 300_000, 900_000, 3_600_000];
+export const RATE_WINDOWS = [0, 60_000, 300_000, 900_000, 3_600_000];   // 0 = the whole session (the default)
+// records without rateV were written when 5 min was the default and meant the whole session; from rateV 2 on the stored value is the choice
+const rateWindow = (v) => (v?.rateV !== 2 && v?.windowMs === 300_000 ? 0 : RATE_WINDOWS.includes(v?.windowMs) ? v.windowMs : 0);
 export const AREAS = ["hp", "mp", "exp"];
 
 /** Storage key for a profile ("default" when none is given). */
@@ -30,7 +32,7 @@ export function normalize(raw) {
   const r = raw && typeof raw === "object" ? raw : {};
   return {
     v: VERSION,
-    vitals: { windowMs: RATE_WINDOWS.includes(r.vitals?.windowMs) ? r.vitals.windowMs : 300_000, sprites: r.vitals?.sprites !== false },
+    vitals: { windowMs: rateWindow(r.vitals), rateV: 2, sprites: r.vitals?.sprites !== false },
     rules: { keysEnabled: r.rules?.keysEnabled === true, list: (Array.isArray(r.rules?.list) ? r.rules.list : []).slice(0, 12).map(normalizeRule) },
     map: { on: r.map?.on === true },
     scale: clamp(r.scale, 0.5, 8, 1),

@@ -11,6 +11,8 @@ import { GONE_MS, NG, NH, NW, TPL, bandProbes, best, idAt, inDigits, lastSec, lo
 import { SIZES, digLearn, digRead, eliminate, followOn, followSure, recW, rememberSize, setStatus, sizeKey, readClock, leftOf } from "./br-digits.mjs";
 import { goneAfter, sayLeft } from "./buff-clock.mjs";
 import { otherSize } from "./br-size.mjs";
+import { dropTemplates } from "./list-ops.mjs";
+import { troubleshooting } from "./troubleshoot.mjs";
 import { countdownStep, recast } from "./br-ui.mjs";
 
 let busy = false;
@@ -92,6 +94,8 @@ if (new URLSearchParams(location.search).has("debug")) /** @type {any} */ (windo
 // The game may run at another size than when it was recorded (windowed vs full screen): the frames are resampled to the size
 // the icon has now. That size is found by trying every size and kept per buff (b.tplW).
 export const SCALED = {};
+/** The buff's frames changed: the loaded ones and every scaled copy go, and are made again at the next look. */
+export const invalidate = (name) => dropTemplates(name, TPL, SCALED);
 export function atSize(name, tpls, w) {
   const key = name + "@" + w; if (SCALED[key]) return SCALED[key];
   return SCALED[key] = tpls.map((tp) => {
@@ -173,7 +177,7 @@ async function look() {
 // that is overwritten (data/mwatch/recordings/_diag/area.png), with what each buff scored, to test the matching against.
 let diagAt = 0;
 function diagSnap() {
-  if (Date.now() - diagAt < 15000 || !NW) return; diagAt = Date.now();
+  if (!troubleshooting() || Date.now() - diagAt < 15000 || !NW) return; diagAt = Date.now();
   postJson("/api/mwatch/frame", { session: "_diag", file: "area.png", png: nat.toDataURL("image/png") });
   const info = preset().buffs.map((b, i) => ({ name: b.name, tplW: b.tplW, rec: recW(b), best: best[i], pos: pos[i] || null, up: !!was[i] }));
   postJson("/api/appstate", { app: "mwatch-diag", key: "last", value: JSON.stringify({ at: new Date().toISOString(), NW, NH, vw: SW(), vh: SH(), info }) });
@@ -184,7 +188,7 @@ function checkBuff(b, i) {
       if (b.off) { setStatus(i, "grey", "off"); return; }
       if (rec && rec.i === i) { recordTick(b, i); return; }
       const raw = TPL[b.name];
-      if (raw === undefined) { TPL[b.name] = null; loadTemplates(b).then((t) => { if (!t) TPL[b.name] = false; }); return; }
+      if (raw === undefined) { TPL[b.name] = null; loadTemplates(b).then((t) => { if (!t) TPL[b.name] = false; }).catch((e) => { console.warn(e); TPL[b.name] = false; }); return; }
       if (!raw) { setStatus(i, "grey", raw === false ? "record it first" : "loading frames…"); return; }
       // the size the icons were recorded at is tried first (same game size = same icon size: no search); the full size search runs
       // only when that size is not found, and after a search that found nothing it rests 30 s (searching every size costs the most)

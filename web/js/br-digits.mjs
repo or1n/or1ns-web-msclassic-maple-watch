@@ -7,9 +7,11 @@ import { isThisBuff } from "/formulas/buff-icons.mjs";
 import { capUrl, capsReady } from "/hub/overlay-render.mjs";
 import { $, COUNT_DEFAULT, SH, SW, banner, endAlert, pctx, preset, prev, save, state, stream } from "./br-core.mjs";
 import { postJson, rec, refFromIcon } from "./br-record.mjs";
-import { HALF, NG, NH, NW, TPL, best, idAt, loadTemplates, nat, pos, seenAt, takeNative, upSince, was } from "./br-match.mjs";
-import { MATCH, PEND, SCALED, TRK, atSize, findSize, known, lastDarkAt, lastK, nccAt, perf, scan, searchTpl, set_lastDarkAt, shareAt, sweepDone } from "./br-match2.mjs";
-import { drawBuffs, pushState, renderPip } from "./br-ui.mjs";
+import { HALF, NG, NH, NW, TPL, best, idAt, loadTemplates, nat, noteSession, pos, seenAt, takeNative, upSince, was } from "./br-match.mjs";
+import { MATCH, PEND, TRK, atSize, findSize, invalidate, known, lastDarkAt, lastK, nccAt, perf, scan, searchTpl, set_lastDarkAt, shareAt, sweepDone } from "./br-match2.mjs";
+import { drawAll, drawBuffs, pushState, renderPip } from "./br-ui.mjs";
+import { mergePresets } from "./preset-restore.mjs";
+import { troubleshooting } from "./troubleshoot.mjs";
 import { durTable, realDur } from "./br-events.mjs";
 import { isFixedLength } from "./buff-length.mjs";
 import { clockStep, clockLeft, sayLeft } from "./buff-clock.mjs";
@@ -88,22 +90,21 @@ gameLooks().then((G) => {
     if (!/^(Warrior|Speed) Potion$/.test(b.name || "") || b.iconFix === 2) continue;
     const e = entryOf(G, b); if (!e) continue;
     b.icon = e.icon; b.gameId = e.id; b.iconFix = 2; fixed++;
-    if (!b.looks?.length) { b.ref = null; b.mask = null; refFromIcon(b); }                       // matched by its picture only: made again from the right one
+    if (!b.full) { b.ref = null; b.mask = null; refFromIcon(b); }                       // matched by its picture only: made again from the right one
   }
   if (fixed) { save(); drawBuffs(); banner(`Fixed the picture of ${fixed} potion${fixed > 1 ? "s" : ""}: Warrior is purple, Speed is red, as in the game files.`); }
 }).catch(() => {});
 async function restoreFromHub() {
-  const hp = (await fetch("/api/mwatch/prefs").then((r) => (r.ok ? r.json() : null)).catch(() => null))?.presets?.[0], p = preset();
-  if (!hp?.buffs?.some((b) => b.hotkey) || p.buffs.some((b) => b.hotkey)) return;
-  const G = await gameLooks().catch(() => null); let added = 0, keys = 0;
-  for (const h of hp.buffs) {
-    const b = p.buffs.find((x) => x.name === h.name);
-    if (b) { if (h.hotkey) { b.hotkey = h.hotkey; keys++; } for (const k of ["countAt", "lvl", "durKey", "gameId", "duration"]) if (b[k] == null && h[k] != null) b[k] = h[k]; continue; }
+  const hub = (await fetch("/api/mwatch/prefs").then((r) => (r.ok ? r.json() : null)).catch(() => null))?.presets;
+  if (!hub?.length) return;
+  const G = await gameLooks().catch(() => null);
+  const n = mergePresets(state.presets, hub, (h) => {
     const nb = { name: h.name, hotkey: h.hotkey || "", off: !!h.off, duration: h.duration, countAt: h.countAt ?? COUNT_DEFAULT, src: h.src || "manual", gameId: h.gameId, lvl: h.lvl, durKey: h.durKey, ref: null, icon: null };
-    const e = entryOf(G, nb); if (e) { nb.icon = e.icon; nb.gameId = e.id; }
-    p.buffs.push(nb); added++; keys += nb.hotkey ? 1 : 0; if (nb.icon) refFromIcon(nb);
-  }
-  save(); drawBuffs(); banner(`Restored from the hub: ${keys} hotkeys${added ? ` and ${added} buffs` : ""} (this browser had none).`);
+    const e = entryOf(G, nb); if (e) { nb.icon = e.icon; nb.gameId = e.id; refFromIcon(nb); }
+    return nb;
+  });
+  if (!n.keys && !n.added) return;
+  save(); drawAll(); banner(`Restored from the hub: ${n.keys} hotkeys${n.added ? ` and ${n.added} buffs` : ""}${n.presets ? ` in ${n.presets} more presets` : ""} (this browser had none).`);
 }
 restoreFromHub();
 // The game's own countdown digits (data/game/countdown-digits.json, made from the recordings by tools/countdown): no recording by the player.
@@ -230,7 +231,7 @@ async function finishCycle(b, i, t) {
   const have = ((await fetch(`/api/mwatch/frames?session=${encodeURIComponent(ses)}`).then((r) => r.json()).catch(() => ({}))).files || []).length;
   b.liveCover = Math.round(have / dur * 100); save(); drawBuffs();
   if (have >= dur * .8 && b.session !== ses) {
-    b.session = ses; b.duration = dur; b.recVW = SW(); delete TPL[b.name]; for (const k of Object.keys(SCALED)) if (k.startsWith(b.name + "@")) delete SCALED[k];
+    noteSession(ses); b.session = ses; b.duration = dur; b.recVW = SW(); invalidate(b.name);
     b.tplW = b.liveW; save(); drawBuffs(); banner(`${b.name}: learned its own recording from the game (${dur} s, ${have} pictures)`);
   }
 }
@@ -354,6 +355,6 @@ export function setStatus(i, cls, text) {
 // Every up / not up / gone flip is saved with the watched-area picture (data/mwatch/trace): what the page saw and thought, for finding a wrong flip afterwards.
 let traceAt = 0;
 function traceFlip(i, from, to) {
-  const now = Date.now(); if (now - traceAt < 120 || !NG || !stream) return; traceAt = now;
+  const now = Date.now(); if (!troubleshooting() || now - traceAt < 120 || !NG || !stream) return; traceAt = now;
   try { postJson("/api/mwatch/trace", { buff: preset().buffs[i]?.name, from: `${from.cls} ${from.text}`, to: `${to.cls} ${to.text}`, png: nat.toDataURL("image/png"), note: `${NW}x${NH} ${(best[i] != null ? Math.round(best[i] * 100) : "-")}%` }); } catch { /* no picture */ }
 }

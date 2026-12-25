@@ -1,6 +1,8 @@
 // Maple Watch reader: pop-out, link, alerts and the buff list (split from buff-reader.mjs).
-import { isItemBuff, gamePicture } from "/hub/js/overlay-values.mjs";
+import { isItemBuff, gamePicture, proxied } from "/hub/js/overlay-values.mjs";
 import "./br-digits.mjs";
+import { bgTimer } from "./bg-timer.mjs";
+import { clearMaps, removeAt } from "./list-ops.mjs";
 import { html, nothing, draw, fresh } from "/shared/js/view.mjs";
 import { itemIcon } from "/shared/js/item-icon.mjs";
 import { uiIcon } from "/shared/js/ui-icons.mjs";
@@ -10,13 +12,12 @@ import { loadSkillBuild, skillBuildView, bindSkillBuild, fitLevels, buffSeconds 
 import { openSection } from "/shared/js/collapse.mjs";
 import { toast } from "/shared/js/feedback.mjs";
 import { appOwns, sendToApp, setApps, onOwner, speechMs } from "/hub/js/output.mjs";
-import { workerUrl } from "/shared/js/worker-url.mjs";
-import { $, COUNT_CHOICES, COUNT_DEFAULT, LABEL, REPEAT_KEY, SH, SOUNDS, SW, TICK, banner, endAlert, frameCount, frozenShown, nagFn, nags, play, playChosen, playTone, preset, save, state, stopNags, stops, stream, useProc } from "./br-core.mjs";
-import { armBase, armPoll, armRecording, beginRecording, cfgOf, disarm, drawReview, postJson, rec, recTimer, review, set_rec, set_review, stopRecording } from "./br-record.mjs";
-import { perf } from "./br-match2.mjs";
-import { CDT, DIG, capImg, slotW, statusOf, leftOf } from "./br-digits.mjs";
+import { $, COUNT_CHOICES, COUNT_DEFAULT, LABEL, REPEAT_KEY, SH, SOUNDS, SW, TICK, banner, endAlert, frameCount, frozenShown, lastSearch, nagFn, nags, play, playChosen, playTone, preset, save, state, stopNags, stops, stream, useProc } from "./br-core.mjs";
+import { armBase, armPoll, armRecording, beginRecording, cfgOf, disarm, discardReview, dropRecording, postJson, rec, recTimer, review, set_rec, stopRecording } from "./br-record.mjs";
+import { PEND, TRK, known, lastK, lastSize, perf } from "./br-match2.mjs";
+import { CDT, CLOCK, DIG, capImg, slotW, statusOf, leftOf } from "./br-digits.mjs";
 import { drawCands, durTable, fmtDur, realDur } from "./br-events.mjs";
-import { pos as posNow, set_lastSec, set_pos, set_upSince, set_was } from "./br-match.mjs";
+import { best, pos as posNow, seenAt, set_lastSec, set_pos, set_upSince, set_was } from "./br-match.mjs";
 import { buffAlertsOn } from "/hub/js/parse-rate-store.mjs";
 
 // ---- Pop out: a small always-on-top window with every buff and its time (Document Picture-in-Picture) ----
@@ -83,26 +84,12 @@ export function pushState() {
       tab: TAB_ID, preset: p.name, sharing: !!stream, count: $("count")?.textContent || "",
       buffs: p.buffs.map((b, i) => ({ i, name: b.name, item: isItemBuff(b), hotkey: cfgOf(b).key, icon: gamePicture(b) || (b.icon && !String(b.icon).startsWith("data:") ? b.icon : ""), slot: statusOf[i]?.cls === "on" ? posNow[i]?.x ?? null : null, learned: !!b.ref, duration: realDur(b), left: statusOf[i]?.cls === "on" ? leftOf(i) : null, cls: statusOf[i]?.cls || "grey", status: statusOf[i]?.text || (b.ref ? "waiting" : "learn it first") })),
       rec: rec ? { i: rec.i, name: p.buffs[rec.i]?.name, armed: !!rec.armed, secs: rec.t0 ? Math.round((Date.now() - rec.t0) / 1000) : 0, frames: rec.frames.length, session: rec.session || "" } : null,
-      review: review ? { name: p.buffs[review.i]?.name, frames: review.frames.length, kept: review.frames.filter((f) => f.keep && !f.deleted).length, session: review.session || "" } : null,
+      review: review ? { name: review.b.name, frames: review.frames.length, kept: review.frames.filter((f) => f.keep && !f.deleted).length, session: review.session || "" } : null,
       cfg: (() => { const c = rec ? rec.cfg : cfgOf(p.buffs[0]); return { key: c.key, secs: c.secs, every: c.every, autoStop: false }; })(),
     };
     postJson("/api/mwatch/state", state);
   }, 60);
 }
-// Chrome slows timers in background tabs to about once a minute, which stalled watching and the MWatch heartbeat.
-// A worker's timer is not slowed, so it drives both.
-export const bgTimer = (() => {
-  let w;
-  try { w = new Worker(workerUrl("/hub/tick-worker.js")); }
-  catch (e) {
-    // no worker (blocked or unsupported): fall back to plain timers so the rest of the page still starts
-    console.error("Background timer worker not started:", e);
-    const t = {};
-    return { every(fn, ms) { const id = setInterval(fn, ms); t[id] = 1; return id; }, stop(id) { clearInterval(id); delete t[id]; } };
-  }
-  const fns = {}; let n = 0; w.onmessage = (e) => fns[e.data]?.();
-  return { every(fn, ms) { const id = ++n; fns[id] = fn; w.postMessage({ id, ms }); return id; }, stop(id) { if (id) { w.postMessage({ id, stop: true }); delete fns[id]; } } };
-})();
 bgTimer.every(pushState, 1000);
 bgTimer.every(showPerf, 1000);   // heartbeat, so MWatch knows the page is open
 // Is MWatch connected to the hub? Then hide "Open MWatch" and say so; the check and its last answer go to the console for troubleshooting.
@@ -133,7 +120,7 @@ function runCommand(c) {
       if (!b) return;
       if (!stream) { banner("Share the MapleStory window first"); return; }
       if (rec) { banner("Already recording"); return; }
-      set_review(null); drawReview(); armRecording(c.i); drawBuffs();
+      discardReview(); armRecording(c.i); drawBuffs();
     }
   } catch (err) { console.warn(err); }
 }
@@ -157,9 +144,9 @@ export function recast(name, i) {
   const text = `Recast ${name}`, b = preset().buffs[i], c = cfgOf(b);
   endAlert(i);
   const fire = () => { if (c.sound) playTone(c.tone); };
-  nagFn[i] = fire; fire(); nags[i] = setInterval(fire, repeatMs);
+  nagFn[i] = fire; fire(); nags[i] = bgTimer.every(fire, repeatMs);
   if (c.voice) { const loop = () => { if (!(i in nags)) return; voices[i] = setTimeout(() => { if (i in nags) sayThen(text, c, loop); }, voiceMs); }; voices[i] = 0; sayThen(text, c, loop); }
-  if (c.visual) postAlert(text, name, b?.icon ? "/api/icon?src=" + encodeURIComponent(b.icon) : b?.full || "", c.key, true);   // the buff's own base picture, not a recorded frame
+  if (c.visual) postAlert(text, name, b?.icon ? proxied(b.icon) : b?.full || "", c.key, true);   // the buff's own base picture, not a recorded frame
   if (c.stop > 0) stops[i] = setTimeout(() => endAlert(i), c.stop * 1000);
 }
 // The hub passes the alert to MWatch, with the buff's name, picture and hotkey for {buff}, {icon} and {key}. A failed post only means no overlay this time.
@@ -168,7 +155,7 @@ async function postAlert(text, buff = "", icon = "", key = "", hold = false) {
   try { await fetch("/api/overlay/alert", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, buff, icon: icon && !icon.startsWith("data:") ? new URL(icon, location.href).href : icon, key, hold }) }); } catch {}
 }
 // the buff is up again (or its stop time came): the overlay goes away
-export function clearAlert(buff) { fetch("/api/overlay/alert", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clear: true, buff }) }).catch(() => {}); }
+export function clearAlert(buff) { fetch("/api/overlay/alert", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clear: true, buff }) }).catch(() => {}); }
 let voiceMs = 1500;
 try { voiceMs = Number(localStorage.getItem("msc.mwatch.voiceMs")) || 1500; } catch {}
 $("voiceMs").value = voiceMs;
@@ -181,7 +168,7 @@ function setRepeat(ms) {
   repeatMs = v;
   $("rangeMs").value = v; $("repeatMs").value = v; $("repeatOut").textContent = (v / 1000).toFixed(2) + " s";
   try { localStorage.setItem(REPEAT_KEY, String(v)); } catch {}
-  for (const k of Object.keys(nags)) { clearInterval(nags[k]); nags[k] = setInterval(nagFn[k] || playChosen, repeatMs); }
+  for (const k of Object.keys(nags)) { bgTimer.stop(nags[k]); nags[k] = bgTimer.every(nagFn[k] || playChosen, repeatMs); }
 }
 try { setRepeat(localStorage.getItem(REPEAT_KEY) || 2500); } catch { setRepeat(2500); }
 $("rangeMs").addEventListener("input", (e) => setRepeat(/** @type {any} */ (e.target).value));
@@ -261,18 +248,33 @@ function drawPresets() {
   $("pdel").disabled = state.presets.length < 2;
 }
 export function drawAll() { drawPresets(); drawBuffs(); drawCands(); }
-export function resetWatch() { set_was({}); set_lastSec({}); set_upSince({}); set_pos({}); clearInterval(recTimer); if (armPoll) disarm(); set_rec(null); stopNags(); $("count").textContent = ""; }
+// Everything kept per buff is keyed by its place in the list, so it is cleared BEFORE the list changes: held alerts are then
+// cleared under the right name, and nothing passes on to a neighbour.
+export function resetWatch() {
+  stopNags();
+  for (const t of Object.values(PEND)) t.dropped = "reset";
+  set_was({}); set_lastSec({}); set_upSince({}); set_pos({}); clearMaps(seenAt, best, known, lastK, lastSize, lastSearch, statusOf, CLOCK, TRK, PEND);
+  bgTimer.stop(recTimer); if (armPoll) disarm(); dropRecording(rec); set_rec(null); $("count").textContent = "";
+}
+/** Removes a buff, with Undo. */
+export function removeBuff(i) {
+  resetWatch(); openSet.clear();
+  const { gone, undo } = removeAt(preset().buffs, i), list = preset();
+  save(); drawBuffs();
+  toast(`Removed ${gone.name}`, { timeout: 15000, action: { label: "Undo", run: () => { resetWatch(); openSet.clear(); undo(); state.active = list.id; save(); drawAll(); } } });
+}
 
-$("preset").addEventListener("change", (e) => { state.active = /** @type {any} */ (e.target).value; resetWatch(); save(); drawAll(); });
+$("preset").addEventListener("change", (e) => { resetWatch(); openSet.clear(); state.active = /** @type {any} */ (e.target).value; save(); drawAll(); });
 $("pnew").addEventListener("click", () => {
   const p = { id: "p" + Date.now(), name: "Preset " + (state.presets.length + 1), level: "", job: "", buffs: [] };
-  state.presets.push(p); state.active = p.id; resetWatch(); save(); drawAll(); $("pname").focus();
+  resetWatch(); openSet.clear(); state.presets.push(p); state.active = p.id; save(); drawAll(); $("pname").focus();
 });
 $("pdel").addEventListener("click", () => {
   if (state.presets.length < 2) return;
-  const at = state.presets.findIndex((p) => p.id === state.active), gone = state.presets[at];
-  state.presets = state.presets.filter((p) => p.id !== state.active); state.active = state.presets[0].id; resetWatch(); save(); drawAll();
-  toast(`Deleted preset "${gone.name}"`, { timeout: 15000, action: { label: "Undo", run: () => { state.presets.splice(at, 0, gone); state.active = gone.id; resetWatch(); save(); drawAll(); } } });
+  resetWatch(); openSet.clear();
+  const at = state.presets.findIndex((p) => p.id === state.active), { gone, undo } = removeAt(state.presets, at);
+  state.active = state.presets[0].id; save(); drawAll();
+  toast(`Deleted preset "${gone.name}"`, { timeout: 15000, action: { label: "Undo", run: () => { resetWatch(); openSet.clear(); undo(); state.active = gone.id; save(); drawAll(); } } });
 });
 $("pname").addEventListener("change", (e) => { preset().name = /** @type {any} */ (e.target).value.trim() || preset().name; save(); drawPresets(); });
 $("plevel").addEventListener("change", (e) => { preset().level = /** @type {any} */ (e.target).value; save(); drawSkills(); });

@@ -64,6 +64,8 @@ Tests: `node --test "msclassic/apps/maple-watch/**/*.test.mjs"`.
 
 A rule can ask MWatch to press a key. This is **off by default**, has its own stop switch, and may be against a game's rules: use it only where they allow it, at your own risk.
 
+Troubleshooting pictures (crops of the watched area saved by the hub) are **off** until you tick the box under "If it lags or misses a buff". Frames dropped in a recording review are moved aside inside the recording folder, not deleted.
+
 ## Related
 
 **MSClassic suite:** [Hub](https://github.com/or1n/or1ns-web-msclassic-hub) · [Sin Builder](https://github.com/or1n/or1ns-web-msclassic-sin-builder) · [Scroll Lab](https://github.com/or1n/or1ns-web-msclassic-scroll-lab) · [Market](https://github.com/or1n/or1ns-web-msclassic-market) · [NX Portfolio](https://github.com/or1n/or1ns-web-msclassic-nx-portfolio) · [MWatch](https://github.com/or1n/or1ns-web-msclassic-mwatch) · [Chrome extension](https://github.com/or1n/or1ns-web-msclassic-market-chromium-extension) · [Tray](https://github.com/or1n/or1ns-web-msclassic-tray)

@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/shared/design/ui.css?v=1">
 <link rel="stylesheet" href="/shared/design/components.css">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/shared/assets/app-icons/haste.png" type="image/png">
 <title>Maple Watch</title>
 <link rel="stylesheet" href="css/vitals-hud.css">
 <link rel="stylesheet" href="css/maple-watch.css">
@@ -52,6 +53,7 @@
     <div class="note perf" id="perf"></div>
     <details>
       <summary>If it lags or misses a buff</summary>
+      <label class="opt" title="Off unless ticked. While on, crops of the watched area are saved on the hub (data/mwatch) when a buff changes state or is not found."><input id="trouble" type="checkbox"> Troubleshooting pictures: save crops of the watched area on the hub</label>
       <ul class="note">
         <li>Share <b>Window → MapleStory</b>, not the entire screen: nothing on top of the game gets in the picture, and less is sent.</li>
         <li>Chrome's <b>Energy Saver</b> slows background tabs: chrome://settings/performance, turn it off or add 127.0.0.1 to "Always keep these sites active".</li>

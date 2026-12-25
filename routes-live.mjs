@@ -1,8 +1,8 @@
 // Maple Watch's live routes: the overlay document, alerts and the link between the page and MWatch (SSE), recordings, HP/MP/EXP readings.
 // Served by the hub (routes-data.mjs); state is in memory or in the hub's data folder.
 import { createRouteTable } from "../../../shared/node/route-table.mjs";
-import { parseJsonSafe } from "../../../shared/node/schema.mjs";
-import { readFile, writeFile, mkdir, readdir, rm } from "node:fs/promises";
+import { parseJsonSafe, s } from "../../../shared/node/schema.mjs";
+import { writeFile, mkdir, readdir, rm, rename, stat, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { BODY } from "../hub/lib/body-shapes.mjs";
 import { isPng } from "../hub/routes-market-lib.mjs";
@@ -24,6 +24,33 @@ const keyLimiter = createLimiter({ perRuleMs: 1000, perMinute: 20 });
 let keySendSeq = 0;
 let lastSavedList = "";
 let vitalsState = { at: 0, sharing: false, hp: null, mp: null, exp: null, stats: {} };
+const MAX_CLIENTS = 20, TRACE_MAX = 1024 * 1024;
+
+// The buff list on disk (MWatch shows it after a hub restart, before the page is open again): without the running numbers (time left, slot),
+// which change every second; written at most once a second, one write at a time.
+let listTimer = null, listFile = "", listWrite = Promise.resolve();
+export const savedList = (body) => JSON.stringify({ preset: body.preset, buffs: (body.buffs || []).map(({ left, slot, ...b }) => ({ ...b, cls: "grey", status: "page closed" })) });
+function saveList(DATA, list) {
+  if (list === lastSavedList) return;
+  lastSavedList = list; listFile = join(DATA, "mwatch", "buffs.json");
+  listTimer ??= setTimeout(flushBuffList, 1000); listTimer.unref?.();
+}
+export function flushBuffList() {
+  if (!listTimer) return listWrite;
+  clearTimeout(listTimer); listTimer = null;
+  const file = listFile, value = JSON.parse(lastSavedList);
+  return (listWrite = listWrite.then(() => writeJson(file, value)).catch((e) => { lastSavedList = ""; console.warn("buff list not saved:", e.message); }));
+}
+/** Opens the folder; false when the file manager cannot be started. */
+export function openFolder(spawn, dir) {
+  return new Promise((resolve) => {
+    let child;
+    try { child = spawn("explorer.exe", [dir], { detached: true, stdio: "ignore" }); } catch { return resolve(false); }
+    child.on("error", () => resolve(false));
+    child.once("spawn", () => { child.unref(); resolve(true); });
+  });
+}
+const PRUNE = s.object({ session: s.string({ min: 1, max: 80 }), discard: s.optional(s.bool()), keep: s.optional(s.array(s.string({ max: 80 }), { max: 20000 })) });
 const stateOut = () => ({ ...buffState, age: buffState.at ? Date.now() - buffState.at : null, arm: buffArm, press: buffPress });
 export function broadcast(who, event, data) {
   const line = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -88,7 +115,7 @@ export const liveRoutes = createRouteTable()
   .add({ method: "GET", path: "/api/mwatch/sessions", summary: "Read /api/mwatch/sessions", handler: async (req, res, c) => {
     const { send, DATA } = c;
     const recRoot = join(DATA, "mwatch", "recordings");
-      let dirs = []; try { dirs = (await readdir(recRoot, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name).sort(); } catch {}
+      let dirs = []; try { dirs = (await readdir(recRoot, { withFileTypes: true })).filter((d) => d.isDirectory() && d.name !== "_discarded").map((d) => d.name).sort(); } catch {}
       return send(req, res, 200, { sessions: dirs });
   } })
   .add({ method: "GET", path: "/api/mwatch/file", summary: "Read /api/mwatch/file", handler: async (req, res, c) => {
@@ -113,8 +140,24 @@ export const liveRoutes = createRouteTable()
       const session = safeSession(body.session), dir = session ? join(recRoot, session) : recRoot;
       await mkdir(dir, { recursive: true });
       const { spawn } = await import("node:child_process");
-      spawn("explorer.exe", [dir], { detached: true, stdio: "ignore" }).unref();
+      if (!(await openFolder(spawn, dir))) return send(req, res, 500, { error: "the folder could not be opened on this computer" });
       return send(req, res, 200, { ok: true });
+  } })
+  .add({ method: "POST", limit: 1024 * 1024, path: "/api/mwatch/prune", body: PRUNE, summary: "After a recording review: { session, keep: [files] } moves every other frame to the folder's _dropped; { session, discard: true } moves the whole folder to recordings/_discarded. Nothing is deleted.", handler: async (req, res, c) => {
+    const { send, DATA, body } = c;
+    const recRoot = join(DATA, "mwatch", "recordings"), session = safeSession(body.session), dir = join(recRoot, session);
+      if (!session || session.startsWith("_") || (!body.discard && !body.keep?.length)) return send(req, res, 400, { error: "session and keep or discard required" });
+      let files;
+      try { files = (await readdir(dir)).filter((f) => f.endsWith(".png")); } catch { return send(req, res, 404, { error: "not found" }); }
+      if (body.discard) {
+        await mkdir(join(recRoot, "_discarded"), { recursive: true });
+        await rename(dir, join(recRoot, "_discarded", session));
+        return send(req, res, 200, { ok: true, moved: files.length });
+      }
+      const keep = new Set(body.keep), drop = files.filter((f) => !keep.has(f));
+      if (drop.length) await mkdir(join(dir, "_dropped"), { recursive: true });
+      for (const f of drop) await rename(join(dir, f), join(dir, "_dropped", f));
+      return send(req, res, 200, { ok: true, moved: drop.length });
   } })
   .add({ method: "POST", limit: 4096, path: "/api/mwatch/arm", body: BODY["/api/mwatch/arm"], summary: "Start key: the page arms a key; MWatch (which only reads whether that key is down) reports a press; the page picks it up.", handler: async (req, res, c) => {
     const { send } = c;
@@ -136,9 +179,7 @@ export const liveRoutes = createRouteTable()
       if (otherPageIgnored(owner, { id: body.tab, has: body.sharing && anyBuffUp(body.buffs) }, Date.now())) return send(req, res, 200, { ok: true, ignored: true });
       buffState = { ...body, at: Date.now(), seq: buffState.seq + 1 };
       broadcast("app", "state", stateOut());
-      // the buff list is kept on disk too, so MWatch shows it after a hub restart, before the page is open again
-      const list = JSON.stringify({ preset: body.preset, buffs: (body.buffs || []).map((b) => ({ ...b, cls: "grey", status: "page closed" })) });
-      if (list !== lastSavedList) { lastSavedList = list; mkdir(join(DATA, "mwatch"), { recursive: true }).then(() => writeFile(join(DATA, "mwatch", "buffs.json"), list)).catch(() => {}); }
+      saveList(DATA, savedList(body));
       return send(req, res, 200, { ok: true, seq: buffState.seq });
   } })
   .add({ method: "POST", limit: 4096, path: "/api/mwatch/play", body: BODY["/api/mwatch/play"], summary: "A sound for MWatch to play in place of the browser: notes [[hz, at s, length s]] or a line to say. 503 when MWatch is not connected.", handler: async (req, res, c) => {
@@ -206,7 +247,9 @@ export async function routeLive(req, res, p, { DATA, send, readBody }) {
     const base = `${at}_${tag}_${safe(body?.from, 8)}-${safe(body?.to, 8)}`.replace(/[%:~>]/g, "");
     const shot = png && /^[A-Za-z0-9+/=]+$/.test(png) && png.length < 300_000 ? Buffer.from(png, "base64") : null;
     if (shot && isPng(shot)) await writeFile(join(dir, base + ".png"), shot);
-    await writeFile(join(dir, "trace.jsonl"), JSON.stringify({ t: at, buff: safe(body?.buff, 60), from: safe(body?.from, 80), to: safe(body?.to, 80), file: base + ".png", note: safe(body?.note, 200) }) + "\n", { flag: "a" });
+    // one older file is kept: the trace never grows without limit
+    if ((await stat(join(dir, "trace.jsonl")).catch(() => null))?.size > TRACE_MAX) await rename(join(dir, "trace.jsonl"), join(dir, "trace.1.jsonl"));
+    await writeFile(join(dir, "trace.jsonl"),JSON.stringify({ t: at, buff: safe(body?.buff, 60), from: safe(body?.from, 80), to: safe(body?.to, 80), file: base + ".png", note: safe(body?.note, 200) }) + "\n", { flag: "a" });
     const files = (await readdir(dir)).filter((f) => f.endsWith(".png")).sort(); for (const f of files.slice(0, Math.max(0, files.length - 400))) await rm(join(dir, f)).catch(() => {});
     return send(req, res, 200, { ok: true });
   }
@@ -226,15 +269,18 @@ export async function routeLive(req, res, p, { DATA, send, readBody }) {
   // Live link between the Maple Watch page and the MWatch window: the page posts its state, MWatch posts commands the page runs.
   // Server-Sent Events: MWatch gets every state change at once ("state"), the page gets every command at once ("command").
   if (req.method === "GET" && p === "/api/mwatch/events") {
+    if (buffClients.size >= MAX_CLIENTS) return send(req, res, 503, { error: "too many open links" });
     res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
     res.write("retry: 1000\n\n");
     const who = new URL(req.url, "http://x").searchParams.get("for") === "page" ? "page" : "app";
     const client = { res, who };
     buffClients.add(client);
-    if (who === "app" && buffState.at) res.write(`event: state\ndata: ${JSON.stringify(stateOut())}\n\n`);
+    // listened for before anything is awaited: a client that leaves during the read below is still removed
+    let ping = null, gone = false;
+    req.on("close", () => { gone = true; clearInterval(ping); buffClients.delete(client); });
+    if(who === "app" && buffState.at) res.write(`event: state\ndata: ${JSON.stringify(stateOut())}\n\n`);
     else if (who === "app") { const saved = await json(join(DATA, "mwatch", "buffs.json"), null); if (saved) res.write(`event: state\ndata: ${JSON.stringify({ ...saved, sharing: false, at: 0, seq: 0, arm: buffArm, press: buffPress })}\n\n`); }
-    const ping = setInterval(() => res.write(": ping\n\n"), 15000);
-    req.on("close", () => { clearInterval(ping); buffClients.delete(client); });
+    if (!gone) ping = setInterval(() => res.write(": ping\n\n"), 15000);
     return;
   }
   if (req.method === "GET" && p === "/api/mwatch/state") return send(req, res, 200, { ...buffState, age: buffState.at ? Date.now() - buffState.at : null, arm: buffArm, press: buffPress, apps: [...buffClients].filter((c) => c.who === "app").length });

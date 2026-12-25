@@ -9,7 +9,8 @@ import { drawProgress } from "/shared/js/lazy-section.mjs";
 import { pagePrefetch } from "/shared/js/prefetch-queue.mjs";
 import { errorBanner } from "/shared/js/data-states.mjs";
 import { shareBus } from "/hub/js/watch-bus.mjs";
-import { mountVitals, resetSession, attachShare, detachShare, fullFrame, rawFrame, readCost, setAreas as setVitalsAreas, lastRead as readRecords } from "/hub/js/vitals-reader.mjs";
+import { mountVitals, resetSession, attachShare, detachShare, fullFrame, rawFrame, readCost, expStats, setAreas as setVitalsAreas, lastRead as readRecords } from "/hub/js/vitals-reader.mjs";
+import { reading as readingGate } from "/hub/js/reading-gate.mjs";
 import { buffReads } from "/hub/js/br-match2.mjs";
 import { pos as posNow } from "/hub/js/br-match.mjs";   // never above buff-reader: the reader modules import each other
 import { mountOverlayTab } from "/hub/js/overlay-tab.mjs";
@@ -46,8 +47,7 @@ const note = (t) => { log = [`${new Date().toLocaleTimeString()}  ${t}`, ...log]
 
 let lastReading = null;
 // ---- one share: whoever owns the picker, the vitals reader gets a copy of the stream
-shareBus.on((stream) => { if (stream) { attachShare(stream); loadMaps().then(() => mapReader.start()); } else { detachShare(); mapReader.stop(); } });
-
+shareBus.on((stream) => { if (stream) { attachShare(stream); loadMaps().then(() => mapReader.start()); } else { detachShare(); mapReader.stop(); hpmp.clearHeld(); } });
 // ---- HP, MP and EXP
 mountVitals($("vitalsHost"), {
   requestShare: () => shareBus.ask.share(), requestStop: () => shareBus.ask.stop(),
@@ -115,11 +115,10 @@ async function loadMaps() {
   } catch (e) { mapErr = "Could not load the map list: " + /** @type {any} */ (e).message; }
   clearInterval(tick); mapBusy = null; renderMap();
 }
-/** The map reader hands over what the title said (null when it saw nothing); this corrects it and keeps the time. */
-export function feedMapTitle(text) {
+/** The test box: shows what a typed title matches. It never touches the map clock, whose time is posted to the hub. */
+function testMapTitle(text) {
   if (!mapIndex) return;
-  lastRead = text || ""; const m = text ? matchMap(text, mapIndex) : null; lastTry = text ? m : lastTry;
-  clock.push(m ? m.id : null, Date.now()); renderMap();
+  lastRead = text || ""; lastTry = text ? matchMap(text, mapIndex) : undefined; renderMap();
 }
 // M11: the map comes from the minimap panel in the one shared capture (title letters checked against the minimap picture and the map list), about once per second.
 const mapReader = createMapReader({ getFrame: () => fullFrame(), onChange: (m) => { if (!mapIndex) return; clock.push(m ? m.id : null, Date.now()); lastRead = m ? m.name : ""; renderMap(); } });
@@ -127,10 +126,10 @@ function renderMap() {
   const secs = Object.entries(clock.seconds()).sort((a, b) => b[1] - a[1]).slice(0, 10), cur = clock.current;
   draw(html`<section class="tile-surface" data-bento-def="1" data-closed aria-label="Map">
     <h2>Map</h2>
-    <p class="note">The map's name is drawn by the game in the top-left of the minimap in the client's UI face, which is not in the game files, so it is read by letter shapes (tall, short, dropping, narrow, wide) and matched against the ${mapIndex?.length ?? "…"} game maps, which corrects it and keeps the time you spend on each map. The shape reader (formulas/map-title-reader.mjs) is built and tested on captures; feeding it from the shared screen is not wired yet, so the box below tests the correction.</p>
+    <p class="note">The map's name is drawn by the game in the top-left of the minimap in the client's UI face, which is not in the game files, so it is read by letter shapes (tall, short, dropping, narrow, wide) and matched against the ${mapIndex?.length ?? "…"} game maps, which corrects it and keeps the time you spend on each map. It is read from the shared window about once a second; the box below only tests the correction.</p>
     <div class="mapnow">${cur != null ? mapNames.get(cur) : "No map yet"}</div>
-    <label class="fld">Title as read (test) <input .value=${lastRead} placeholder="Henesys" @input=${(e) => feedMapTitle(/** @type {any} */ (e.target).value)}></label>
-    ${lastRead && lastTry === null ? html`<p class="note">That does not match one map clearly: nothing is changed.</p>` : nothing}
+    <label class="fld">Title as read (test) <input .value=${lastRead} placeholder="Henesys" @input=${(e) => testMapTitle(/** @type {any} */ (e.target).value)}></label>
+    ${lastRead && lastTry === null ? html`<p class="note">That does not match one map clearly.</p>` : lastRead && lastTry ? html`<p class="note">Matches ${mapNames.get(lastTry.id)}.</p>` : nothing}
     <div id="mapProg" class="ui-lazy-status" ?hidden=${!mapBusy}></div>${mapErr ? errorBanner({ message: mapErr, onRetry: loadMaps }) : nothing}
     ${secs.length ? html`<table class="note"><thead><tr><th>Map</th><th>Seconds</th></tr></thead><tbody>${secs.map(([id, s]) => html`<tr><td>${mapNames.get(+id) ?? id}</td><td>${s}</td></tr>`)}</tbody></table>` : html`<p class="note">Time per map shows here once a map was read twice in a row.</p>`}
   </section>`, mapRoot);
@@ -150,6 +149,9 @@ loadMaps();
 
 // ---- the one Overlay tab (auras, readout, HP/MP alerts, screen, session bar), the rest of the tabs
 const hpmp = createHpMp({ profile: PROFILE_ID, onLog: note });
+// a held alert has nothing to clear it once reading stops or the page closes
+readingGate.subscribe((on) => { if (!on) hpmp.clearHeld(); });
+addEventListener("pagehide", () => { hpmp.clearHeld(); brCore.stopNags(); });
 const monitor = startCaptureMonitor({ frames: () => brCore.frameCount, readMs: () => readCost().readMs });
 onFps((f) => mapReader.setIntervalMs(periodMs(mapFps(f, getShed()))));   // the map follows the parse rate, up to 4 a second
 onShed(() => mapReader.setIntervalMs(periodMs(mapFps(getFps(), getShed()))));
@@ -162,7 +164,7 @@ const overlayDeps = {
   reader: { get: () => ({ ...settings.vitals }), set: (v) => { settings = normalize({ ...settings, vitals: v }); save(); } },
   rules: { get: () => structuredClone(settings.rules), set: (r) => { settings = normalize({ ...settings, rules: r }); save(); renderRules(); } },
   shortcuts: { get: () => ({ ...hotkeyKeys() }), set: (k) => shortcutsCard.restore(k) }, redrawBuffs: drawBuffs,
-  profile: PROFILE_ID, sessions, hpmp, monitor, brCore, setBuffAlerts, readCost, lastRead: readRecords, buffReads,
+  profile: PROFILE_ID, sessions, hpmp, monitor, brCore, setBuffAlerts, readCost, lastRead: readRecords, buffReads, expStats,
   reading: () => lastReading,
   liveBuffs: () => (fullFrame() ? brCore.preset().buffs.flatMap((buff, i) => (statusOf[i]?.cls === "on" ? [{ buff, left: leftOf(i) ?? NaN, duration: realDur(buff), slot: posNow[i]?.x ?? 0 }] : [])).sort((a, b) => a.slot - b.slot) : null),
   grab: () => { const c = fullFrame(); return c ? { source: c, hi: rawFrame()?.source, w: c.width, h: c.height } : null; },

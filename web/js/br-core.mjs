@@ -7,6 +7,8 @@ import { postJson } from "./br-record.mjs";
 import { toast } from "/shared/js/feedback.mjs";
 import { pos, set_pos } from "./br-match.mjs";
 import { clearAlert, drawBuffs, openSet, voices } from "./br-ui.mjs";
+import { bgTimer } from "./bg-timer.mjs";
+import { writeStore } from "./preset-restore.mjs";
 
 enableCollapse();
 initShell({ appId: "buffs", arrange: [{ at: "#watch-grid", block: ".tile-surface", flatten: [".mw-flat"] }], defaultNav: "left", defaultShape: "soft", footer: { about: "Reads the buff icons in the top-right of your MapleStory window through screen sharing. Nothing is sent to the game." } });
@@ -74,7 +76,11 @@ export let state = load();
 // Settings are kept in this browser and also on the hub (small fields only): a browser that forgets its storage gets its hotkeys and buffs back.
 let hubPrefT = 0;
 const saveHub = () => { clearTimeout(hubPrefT); hubPrefT = /** @type {any} */ (setTimeout)(() => { try { postJson("/api/mwatch/prefs", { presets: state.presets.map((p) => ({ name: p.name, buffs: p.buffs.map((b) => ({ name: b.name, hotkey: b.hotkey || "", off: !!b.off, duration: b.duration, countAt: b.countAt, src: b.src, gameId: b.gameId, lvl: b.lvl, durKey: b.durKey })) })) }); } catch { /* hub off */ } }, 2500); };
-export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} saveHub(); };
+let saidFull = false;
+export const save = () => {
+  if (!writeStore(localStorage, KEY, state) && !saidFull) { saidFull = true; queueMicrotask(() => banner("This browser's storage is full or blocked: the last changes are not saved here. Remove buffs or presets you do not use.")); }
+  saveHub();
+};
 export const preset = () => state.presets.find((p) => p.id === state.active) || state.presets[0];
 state.active = preset().id;
 
@@ -105,7 +111,7 @@ let bannerTimer;
 export function banner(text) { const b = $("banner"); b.textContent = text; b.classList.add("on"); clearTimeout(bannerTimer); bannerTimer = setTimeout(() => b.classList.remove("on"), 8000); }
 export const nags = {};
 export const nagFn = {}, stops = {};
-export function endAlert(i) { const had = i in nags || i in voices; clearInterval(nags[i]); delete nags[i]; clearTimeout(voices[i]); delete voices[i]; if (had) { try { speechSynthesis.cancel(); } catch {} clearAlert(preset().buffs[i]?.name || ""); } delete nagFn[i]; clearTimeout(stops[i]); delete stops[i]; }
+export function endAlert(i) { const had = i in nags || i in voices; bgTimer.stop(nags[i]); delete nags[i]; clearTimeout(voices[i]); delete voices[i]; if (had) { try { speechSynthesis.cancel(); } catch {} clearAlert(preset().buffs[i]?.name || ""); } delete nagFn[i]; clearTimeout(stops[i]); delete stops[i]; }
 export function stopNags() { for (const k of Object.keys(nags)) endAlert(k); $("banner").classList.remove("on"); }
 $("banner").addEventListener("click", stopNags);
 $("test").addEventListener("click", () => { playChosen(); banner("Test: this is the recast sound"); });

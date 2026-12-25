@@ -22,9 +22,11 @@ async function poll() {
   if (fails > 3) state = null;
   render();
 }
-/** The running buffs change slowly: read ten times a second like the numbers. */
+/** Skips a call while the one before is still waiting, so slow replies never pile up or arrive out of order. */
+const single = (fn) => { let busy = false; return async () => { if (busy) return; busy = true; try { await fn(); } finally { busy = false; } }; };
+/** The running buffs change slowly: once a second. */
 async function pollBuffs() { if (demo) return; try { const r = await fetch("/api/mwatch/state", { cache: "no-store" }); const j = r.ok ? await r.json() : null; buffs = j && j.sharing && j.age < 8000 ? j.buffs : null; } catch { buffs = null; } }
 // ?look=game|maple|plain in the address previews a look without saving it
 async function pollLayout() { if (demo) { layout = normalize({ style: q.get("look") || "game", level: Number(q.get("level")) || 0 }); render(); return; } try { const j = await (await fetch("/api/vitals/layout", { cache: "no-store" })).json(); if (j.layout.rev !== rev) { rev = j.layout.rev; layout = j.layout; const look = new URLSearchParams(location.search).get("look"); if (look) layout = normalize({ ...layout, style: look }); render(); } } catch { /* keeps the last design */ } }
 addEventListener("resize", render);
-loadFonts().then((f) => { fonts = f; render(); }); render(); setInterval(poll, 100); setInterval(pollBuffs, 100); pollBuffs(); setInterval(pollLayout, 2000); poll(); pollLayout();
+loadFonts().then((f) => { fonts = f; render(); }); render(); setInterval(single(poll), 100); setInterval(single(pollBuffs), 1000); pollBuffs(); setInterval(pollLayout, 2000); poll(); pollLayout();

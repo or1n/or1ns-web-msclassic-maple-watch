@@ -64,9 +64,10 @@ export function layoutDocument(doc, ctx) {
     if (!g || g.mode !== "merged") { const [x, y] = placeBox(l.w, l.h, e.place, ctx); put(e, l, x, y); continue; }
     if (done.has(g.id)) continue; done.add(g.id);
     const mem = [...lay].filter(([m]) => m.group === g.id), gap = g.gap / 100 * ctx.H, n = mem.length, pos = [];
-    const cols = g.flow === "grid" ? Math.ceil(n / Math.max(1, g.rows)) : g.flow === "column" ? 1 : n, rowsN = Math.ceil(n / cols);
+    const perCol = Math.min(Math.max(1, g.rows), n);   // a grid fills column by column, at most `rows` high (MWatch: Core/ElementLayout.cs)
+    const rowsN = g.flow === "grid" ? perCol : g.flow === "column" ? n : 1, cols = g.flow === "grid" ? Math.ceil(n / perCol) : g.flow === "column" ? 1 : n;
     const cw = Array(cols).fill(0), rh = Array(rowsN).fill(0);
-    mem.forEach(([, m], i) => { const c = g.flow === "grid" ? Math.floor(i / g.rows) : g.flow === "column" ? 0 : i, r = g.flow === "grid" ? i % g.rows : g.flow === "column" ? i : 0; cw[c] = Math.max(cw[c], m.w); rh[r] = Math.max(rh[r], m.h); pos.push([c, r]); });
+    mem.forEach(([, m], i) => { const c = g.flow === "grid" ? Math.floor(i / perCol) : g.flow === "column" ? 0 : i, r = g.flow === "grid" ? i % perCol : g.flow === "column" ? i : 0; cw[c] = Math.max(cw[c], m.w); rh[r] = Math.max(rh[r], m.h); pos.push([c, r]); });
     const xs = cw.map((_, i) => cw.slice(0, i).reduce((a, b) => a + b + gap, 0)), ys = rh.map((_, i) => rh.slice(0, i).reduce((a, b) => a + b + gap, 0));
     const gw = cw.reduce((a, b) => a + b, 0) + gap * (cols - 1), gh = rh.reduce((a, b) => a + b, 0) + gap * (rowsN - 1), [gx, gy] = placeBox(gw, gh, g.place, ctx);
     mem.forEach(([m, l], i) => put(m, l, gx + xs[pos[i][0]], gy + ys[pos[i][1]]));

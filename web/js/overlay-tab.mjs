@@ -23,7 +23,7 @@ export function mountOverlayTab(root, deps) {
   const ui = { sel: /** @type {string | null} */ (null), hide: new Set(), status: { state: "saving", text: "Loading…" } }, barHost = deps.barHost, barSlot = document.createElement("div"), capHost = document.createElement("div");
   let tab = "setup", adopted = false, q = 0, pmode = localStorage.getItem("mw.preview") || "auto";
   const pr = () => { const m = monitor.status(); return previewFps({ mode: pmode, pressure: m.pressure, shed: String(m.reason || "").startsWith("lower") ? 1 : 0, readMs: deps.readCost().readMs, readFps: m.readFps, hidden: document.hidden }); };
-  const cap = createCaptureLine({ mon: monitor, frames: () => brCore.frameCount }), values = createValues({ reading: deps.reading, sessions, mapRead: deps.mapRead });
+  const cap = createCaptureLine({ mon: monitor, frames: () => brCore.frameCount }), values = createValues({ reading: deps.reading, sessions, mapRead: deps.mapRead, expStats: deps.expStats });
   const redraw = () => { if (!q) q = requestAnimationFrame(() => { q = 0; paint(); }); };
   const store = createOverlayStore({
     dry: new URLSearchParams(location.search).has("dry"),   // ?dry: edit and look, never save (browser checks)

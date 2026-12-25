@@ -1,5 +1,7 @@
 // Maple Watch reader: matching and the watch loop (split from buff-reader.mjs).
 import "./br-record.mjs";
+import { createSessionList } from "./session-pick.mjs";
+import { mapLimited } from "./list-ops.mjs";
 import { gameLooks, entryOf, templatesOf } from "/hub/js/game-looks.mjs";
 import { $, AREA, SH, SRC, SW, pctx, prev, save } from "./br-core.mjs";
 import { BASE_WIDTH, knownWidth } from "./ui-width.mjs";
@@ -38,15 +40,14 @@ export function takeNative() {
   return true;
 }
 // the folder of a buff: the one it recorded into, else the newest folder named after it
-let SESSIONS = null;
+const SESSIONS = createSessionList(() => fetch("/api/mwatch/sessions").then((r) => r.json()).then((j) => j.sessions || []));
+export const noteSession = (s) => SESSIONS.add(s), forgetSession = (s) => SESSIONS.remove(s);
 export async function sessionOf(b) {
   // the newest recording of the buff wins, also one followed from the game ("-live"): a skill levelled up lasts longer and shows
   // looks the older recording never had (Haste level 4: the 2-minute corner). A recording picked by hand (sessionPinned) stays.
   if (b.session && b.sessionPinned) return b.session;
-  SESSIONS ??= await fetch("/api/mwatch/sessions").then((r) => r.json()).then((j) => j.sessions || []).catch(() => []);
-  const slug = (b.name || "").replace(/[^A-Za-z0-9]+/g, "-");
-  const hit = SESSIONS.filter((x) => x.endsWith("_" + slug) || x.endsWith("_" + slug + "-live")).sort().pop() || b.session;
-  if (hit && hit !== b.session) { b.session = hit; save(); } return hit || null;
+  const hit = await SESSIONS.newest(b.name, b.session);
+  if (hit && hit !== b.session) { b.session = hit; save(); } return hit;
 }
 /** @type {any} */ (window).__holdReload = () => /** @type {any} */ ($("stop"))?.disabled === false;   // while sharing, a hub update waits instead of ending the share
 export const TPL = {};   // per buff name: [{ t, left, w, g, m, src }]
@@ -65,11 +66,10 @@ export async function loadTemplates(b) {
   const t0 = timed[0].t, tEnd = timed[timed.length - 1].t + 1;
   // every 5 s, and every second of the last minute (the big seconds show then: one frame per number reads the time exactly)
   const pick = timed.filter((x, k) => k === 0 || tEnd - x.t <= 61 || Math.round(x.t - t0) % 5 === 0);
-  const out = [], imgs = [];
-  for (const x of pick) {
-    const img = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = `/api/mwatch/file?session=${encodeURIComponent(ses)}&file=${encodeURIComponent(x.f)}`; });
-    if (img) imgs.push([x, img]);
-  }
+  const out = [];
+  const loaded = await mapLimited(pick, 6, (x) => new Promise((res) => { const im = new Image(); im.onload = () => res([x, im]); im.onerror = () => res(null); im.src = `/api/mwatch/file?session=${encodeURIComponent(ses)}&file=${encodeURIComponent(x.f)}`; }));
+  const imgs = loaded.filter(Boolean);
+  if (!imgs.length) return gameTemplates(b);
   // a recording can change its box size part way (Pumpkin Pie: 58, 63, then 66 px) while the icon keeps its scale: every frame
   // is cut to the smallest box, centred, so all frames show the icon at one scale
   const mW = Math.min(...imgs.map(([, im]) => im.width));

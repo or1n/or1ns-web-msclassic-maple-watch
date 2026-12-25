@@ -2,13 +2,16 @@
 // While a session runs, EXP gained (a delta of the reader's EXP number) and drops are batched and posted to /api/sessions/tick at most once per second.
 import { html, draw, nothing } from "/shared/js/view.mjs";
 import { hotkeyKeys, hotkeyMatch, loadHotkeys } from "/hub/js/hotkeys-panel.mjs";
+import { ask } from "/shared/js/dialog.mjs";
+import { serial } from "/hub/js/list-ops.mjs";
 
 const clock = (s) => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(Math.floor(s) % 60).padStart(2, "0")}`;
 /** @param {HTMLElement} root @param {{ profile: string, currentMap: () => { id?: number | null, name: string }, onQuickReset?: () => void }} o */
 export function mountSessions(root, { profile, currentMap, onQuickReset = () => {} }) {
   let rows = [], msg = "", err = "", busy = false;
   let run = null, fetchedAt = 0, paused = false, manualMap = "";               // the running session as the hub last reported it, and when
-  let lastExp = null, pendExp = 0, pendDrops = [], flushing = false;
+  let lastExp = null, pendExp = 0, pendDrops = [], asking = false;
+  const page = Math.random().toString(36).slice(2, 12);   // this page, so two open pages never count the same EXP twice
   const post = async (path, body) => {
     const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profile, ...body }) });
     return r;
@@ -20,7 +23,7 @@ export function mountSessions(root, { profile, currentMap, onQuickReset = () => 
     busy = false; paused = false; lastExp = null; pendExp = 0; pendDrops = []; await load();
   }
   const start = () => { const m = currentMap(); paused = false; return act("/api/sessions/start", { ...(Number.isInteger(m.id) && m.name ? { mapId: m.id } : {}), mapName: m.name || manualMap.trim().slice(0, 80) || "Unknown map" }, "Started"); };
-  const stop = () => act("/api/sessions/stop", {}, "Stopped");
+  const stop = async () => { await flush(); return act("/api/sessions/stop", {}, "Stopped"); };   // the last second of EXP goes first
   // Pause / resume (AFK, repotting): while paused no EXP or drops are sent. The server routes may not exist yet; the page then pauses on its own side.
 async function setPause(on) {
   if (!run || busy) return; paused = on; pendExp = 0; pendDrops = []; lastExp = null; err = ""; msg = on ? "Paused" : "Resumed"; view();
@@ -44,12 +47,16 @@ const quickReset = () => { if (run) onQuickReset(); if (run) act("/api/sessions/
   }
   /** Drops from a drop reader: [{ itemId, qty }]. */
   function addDrops(list) { if (run && !paused) for (const d of list || []) if (Number.isInteger(d.itemId) && d.qty > 0) pendDrops.push({ itemId: d.itemId, qty: d.qty }); }
-  async function flush() {
-    if (!run || paused || flushing || (!pendExp && !pendDrops.length)) return;
-    flushing = true; const exp = pendExp, drops = pendDrops.splice(0, 50); pendExp = 0;
-    try { const r = await post("/api/sessions/tick", { ...(exp ? { exp: Math.min(exp, 2000000000) } : {}), ...(drops.length ? { drops } : {}) }); if (r.ok) { const j = await r.json(); if (j.session) { run = j.session; fetchedAt = Date.now(); } } else { pendExp += exp; pendDrops.unshift(...drops); } }
+  const flush = serial(async () => {
+    if (!run || paused || (!pendExp && !pendDrops.length)) return;
+    const exp = pendExp, drops = pendDrops.splice(0, 50); pendExp = 0;
+    try { const r = await post("/api/sessions/tick", { page, ...(exp ? { exp: Math.min(exp, 2000000000) } : {}), ...(drops.length ? { drops } : {}) }); if (r.ok) { const j = await r.json(); if (j.session) { run = j.session; fetchedAt = Date.now(); } } else { pendExp += exp; pendDrops.unshift(...drops); } }
     catch { pendExp += exp; pendDrops.unshift(...drops); }
-    flushing = false;
+  });
+  async function confirmReset() {
+    if (!run || asking) return; asking = true;
+    if (await ask({ title: "Reset this session?", text: "Time, EXP and drops go back to zero. This cannot be undone.", ok: "Reset", tone: "danger" })) quickReset();
+    asking = false;
   }
   const liveSecs = () => (run ? run.seconds + (Date.now() - fetchedAt) / 1000 : 0);
   const livePerHour = () => { const s = liveSecs(), e = (run?.exp || 0) + pendExp; return s >= 1 ? Math.round((e * 3600) / s) : 0; };
@@ -70,7 +77,7 @@ const quickReset = () => { if (run) onQuickReset(); if (run) act("/api/sessions/
   }
   // Live numbers once a second, through lit only: writing textContent into a lit-drawn node removes its text part and the next draw throws.
   setInterval(() => { flush(); if (run && !root.closest("[hidden]")) view(); }, 1000);
-  addEventListener("keydown", (e) => { const a = hotkeyMatch(e); if (a === "reset") { e.preventDefault(); quickReset(); } else if (a === "pause") { e.preventDefault(); togglePause(); } });
+  addEventListener("keydown", (e) => { const a = hotkeyMatch(e); if (a === "reset") { e.preventDefault(); confirmReset(); } else if (a === "pause") { e.preventDefault(); togglePause(); } });
   addEventListener("mw-hotkeys", () => view());
   loadHotkeys(profile);
   view(); load();
