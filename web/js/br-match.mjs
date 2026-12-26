@@ -151,12 +151,23 @@ export function bandProbes(tpls, lastK = 0) {
 }
 // The icon without its countdown numbers (big seconds in the middle, small minutes bottom-left): what tells one buff from another.
 export const inDigits = (i, j, w) => (j >= w * .33 && j < w * .8 && i >= w * .1 && i < w * .9) || (j >= w * .62 && i < w * .38);
+// the big seconds and the minute digit are yellow with a dark rim; the game's own looks have none, so those screen pixels are left out
+const yellow = (g, q) => g[q] > 150 && g[q + 1] > 130 && g[q + 2] < 140 && g[q] - g[q + 2] > 60;
+function digitMask(tp, x, y) {
+  const w = tp.w, r = Math.max(1, Math.round(w / 16)), out = new Uint8Array(w * w);
+  for (let j = Math.floor(w * .22); j < w * .84; j++) for (let i = 0; i < w; i++) {
+    if (!yellow(NG, ((y + j) * NW + x + i) * 3) || yellow(tp.g, (j * w + i) * 3)) continue;   // the icon's own yellow stays
+    for (let v = Math.max(0, j - r); v <= Math.min(w - 1, j + r); v++) for (let u = Math.max(0, i - r); u <= Math.min(w - 1, i + r); u++) out[v * w + u] = 1;
+  }
+  return out;
+}
 export function idAt(tp, x, y, fresh = null) {
   const w = tp.w, e = tp.e, g = tp.gl || tp.g; let n = 0; const ma = [0, 0, 0], mb = [0, 0, 0];
   // near-black pixels in the recording are left out: a recording made where the slot showed black (Pumpkin Pie) has black
   // where the screen now shows the grey slot; the icon itself is what counts
   const dark = (q) => g[q] < 30 && g[q + 1] < 30 && g[q + 2] < 30;
-  const each = (f) => { for (let j = e; j < w - e; j++) for (let i = e; i < w - e; i++) { const q = (j * w + i) * 3; if (!inDigits(i, j, w) && !dark(q)) f(q, ((y + j) * NW + x + i) * 3); } };
+  const hid = tp.game ? digitMask(tp, x, y) : null;
+  const each = (f) => { for (let j = e; j < w - e; j++) for (let i = e; i < w - e; i++) { const q = (j * w + i) * 3; if (!inDigits(i, j, w) && !dark(q) && !hid?.[j * w + i]) f(q, ((y + j) * NW + x + i) * 3); } };
   each((q, p) => { for (let c = 0; c < 3; c++) { ma[c] += g[q + c]; mb[c] += NG[p + c]; } n++; });
   for (let c = 0; c < 3; c++) { ma[c] /= n; mb[c] /= n; }
   let ab = 0, aa = 0, bb = 0;
@@ -167,7 +178,7 @@ export function idAt(tp, x, y, fresh = null) {
   // saved live picture: the right potion agrees 0.94-0.97, the other one 0.80-0.84, so below 0.92 costs 4x the shortfall.
   const c0 = tp.g; let dot = 0, mag = 0;
   // over the whole inner icon but the small minutes digit (the liquid sits where the big seconds go, which show only in the last minute)
-  for (let j = e; j < w - e; j++) for (let i = e; i < w - e; i++) { if (j >= w * .62 && i < w * .38) continue; const q = (j * w + i) * 3, p = ((y + j) * NW + x + i) * 3; {
+  for (let j = e; j < w - e; j++) for (let i = e; i < w - e; i++) { if ((j >= w * .62 && i < w * .38) || hid?.[j * w + i]) continue; const q = (j * w + i) * 3, p = ((y + j) * NW + x + i) * 3; {
     const ta = c0[q] - c0[q + 1], tb = c0[q + 2] - c0[q + 1], tm = Math.hypot(ta, tb); if (tm < COLOR_MIN) continue;
     const la = NG[p] - NG[p + 1], lb = NG[p + 2] - NG[p + 1], lm = Math.hypot(la, lb); if (lm < 1) continue;
     dot += (ta * la + tb * lb) / tm; mag += lm;

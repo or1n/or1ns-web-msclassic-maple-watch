@@ -17,7 +17,7 @@ import { armBase, armPoll, armRecording, beginRecording, cfgOf, disarm, discardR
 import { PEND, TRK, known, lastK, lastSize, perf } from "./br-match2.mjs";
 import { CDT, CLOCK, DIG, capImg, slotW, statusOf, leftOf } from "./br-digits.mjs";
 import { drawCands, durTable, fmtDur, realDur } from "./br-events.mjs";
-import { best, pos as posNow, seenAt, set_lastSec, set_pos, set_upSince, set_was } from "./br-match.mjs";
+import { best, pos as posNow, seenAt, set_lastSec, set_pos, set_upSince, set_was, was } from "./br-match.mjs";
 import { buffAlertsOn } from "/maple-watch/js/parse-rate-store.mjs";
 
 // ---- Pop out: a small always-on-top window with every buff and its time (Document Picture-in-Picture) ----
@@ -82,7 +82,7 @@ export function pushState() {
     const p = preset();
     const state = {
       tab: TAB_ID, preset: p.name, sharing: !!stream, count: $("count")?.textContent || "",
-      buffs: p.buffs.map((b, i) => ({ i, name: b.name, item: isItemBuff(b), hotkey: cfgOf(b).key, icon: gamePicture(b) || (b.icon && !String(b.icon).startsWith("data:") ? b.icon : ""), slot: statusOf[i]?.cls === "on" ? posNow[i]?.x ?? null : null, learned: !!b.ref, duration: realDur(b), left: statusOf[i]?.cls === "on" ? leftOf(i) : null, cls: statusOf[i]?.cls || "grey", status: statusOf[i]?.text || (b.ref ? "waiting" : "learn it first") })),
+      buffs: p.buffs.map((b, i) => ({ i, name: b.name, item: isItemBuff(b), hotkey: cfgOf(b).key, icon: gamePicture(b) || (b.icon && !String(b.icon).startsWith("data:") ? b.icon : ""), slot: was[i] && !b.off ? posNow[i]?.x ?? null : null, learned: !!b.ref, duration: realDur(b), left: was[i] && !b.off ? leftOf(i) : null, cls: was[i] && !b.off ? "on" : statusOf[i]?.cls || "grey",   /* MWatch alerts on anything but "on": a buff not judged yet stays on */ status: statusOf[i]?.text || (b.ref ? "waiting" : "learn it first") })),
       rec: rec ? { i: rec.i, name: p.buffs[rec.i]?.name, armed: !!rec.armed, secs: rec.t0 ? Math.round((Date.now() - rec.t0) / 1000) : 0, frames: rec.frames.length, session: rec.session || "" } : null,
       review: review ? { name: review.b.name, frames: review.frames.length, kept: review.frames.filter((f) => f.keep && !f.deleted).length, session: review.session || "" } : null,
       cfg: (() => { const c = rec ? rec.cfg : cfgOf(p.buffs[0]); return { key: c.key, secs: c.secs, every: c.every, autoStop: false }; })(),

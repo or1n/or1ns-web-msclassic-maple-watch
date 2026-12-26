@@ -14,7 +14,8 @@ import { mergePresets } from "./preset-restore.mjs";
 import { troubleshooting } from "./troubleshoot.mjs";
 import { durTable, realDur } from "./br-events.mjs";
 import { isFixedLength } from "./buff-length.mjs";
-import { clockStep, clockLeft, sayLeft } from "./buff-clock.mjs";
+import { clockStep, clockLeft, goneAfter, sayLeft, LAST_SECONDS } from "./buff-clock.mjs";
+import { staleLive } from "./session-pick.mjs";
 
 // ---- the countdown digits: how far a buff is, read from the icon itself ----
 // Over 1 minute the whole minutes left show small in the bottom-left box; from 59 to 5 s the seconds show big in the middle. Those
@@ -210,11 +211,11 @@ export function followOn(b, i) {
      different (the cursor or a window over it); a blink near the end counts as gone too, it is time to recast anyway */
   // a black spot where the icon was is not a faded icon: the icon is blinking out (its last seconds) or gone, and a new one has to be cast. That is decided at the first black look, no waiting.
   t.miss = now - lastDarkAt > 600 ? (t.miss || 0) + (fc && (fc.black || fc.err > .3) ? 2 : 1) : 0;
-  if (t.miss < 2) if (now - t.lastAt < 450) {   // a moment hidden (the blink at the end, something drawn over it): keep it, and keep its picture too
+  if (now - t.lastAt < Math.max(450, goneAfter(leftOf(i)))) {   // a moment hidden (the blink at the end, something drawn over it): keep it, and keep its picture too
     if (now - t.lastShot >= 1000 && t.shots.length < 1300) { t.lastShot = now; const sh = shot(t.pos.x, t.pos.y, t.w); t.shots.push({ at: now, png: sh.png, S: sh.S, blink: true }); }
-    return true;
+    return "held";
   }
-  delete TRK[i]; t.endAt = t.lastAt; t.others = Object.keys(was).filter((j) => +j !== i && was[j]).length; PEND[i] = t; setTimeout(() => finishCycle(b, i, t), 3600);
+  t.leftAtLoss = leftOf(i); delete TRK[i]; t.endAt = t.lastAt; t.others = Object.keys(was).filter((j) => +j !== i && was[j]).length; PEND[i] = t; setTimeout(() => finishCycle(b, i, t), 3600);
   return false;
 }
 async function finishCycle(b, i, t) {
@@ -228,6 +229,10 @@ async function finishCycle(b, i, t) {
   if (!t.fresh && !dur) dur = b.duration || 0;   // not seen from the cast: the length known from its recording
   if (t.fresh && !fixed) { if (dur && Math.abs(seen - dur) > dur * .1) { perf.dropped = (perf.dropped || 0) + 1; return; } dur = dur || seen; b.liveDur = dur; }
   if (!dur) return;   // the true length is learned from a cycle seen from its cast first
+  // lost while the clock still showed time: the reader missed it (or it was removed). Saved as a full run its pictures would be timed wrong
+  const remain = t.leftAtLoss ?? (t.fresh ? dur - (t.endAt - t.firstAt) / 1000 : t.sureAt ? t.sureLeft - (t.endAt - t.sureAt) / 1000 : 0);
+  if (remain > LAST_SECONDS) { perf.dropped = (perf.dropped || 0) + 1; return; }
+  if (staleLive(b.liveSession)) delete b.liveSession;
   const ses = b.liveSession ??= `${new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-")}_${(b.name || "").replace(/[^A-Za-z0-9]+/g, "-")}-live`;
   b.liveVW = SW(); save();
   for (const sh of t.shots) { const lf = (end - sh.at) / 1000; if (sh.g && lf < dur && Math.abs(lf - Math.round(lf)) < .4) digLearn(b.name, sh.g, t.w, Math.round(lf), true); }   // exact times: learn the digits
@@ -353,7 +358,7 @@ export function readClock(i, b, reading, fallback = null) {
   return clockLeft(CLOCK[i], now) ?? fallback;
 }
 export function setStatus(i, cls, text) {
-  if (cls !== "on") delete CLOCK[i];
+  if (cls !== "on" && !was[i]) delete CLOCK[i];
   if (statusOf[i]?.text === text && statusOf[i]?.cls === cls) return;   // nothing new: no DOM write
   const el = document.querySelector(`[data-status="${i}"]`); if (el) { el.className = "status " + cls; el.textContent = text; }
   const before = statusOf[i]; statusOf[i] = { cls, text }; pushState(); renderPip();

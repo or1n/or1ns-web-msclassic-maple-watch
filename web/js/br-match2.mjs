@@ -58,11 +58,23 @@ export function searchTpl(tpls, near = null, lastK = 0) {
   // the grey fill give the time), then which buff it is (the icon without the numbers, and its colour). The best of those wins,
   // so a look-alike in the next slot (the other potion) cannot win on shape alone.
   const finish = (b) => {
+    // the game's own looks carry no countdown numbers, so they correlate lower under them: the look is picked by the number-free score
+    if (tpls[0].game) {
+      if (b.s <= .3) return b;
+      let top = -Infinity, fit = -Infinity, at = b.k;
+      for (let k = 0; k < tpls.length; k++) { const sc = idAt(tpls[k], b.x, b.y, tpls[0]), nc = nccAt(tpls[k], b.x, b.y); if (sc > top + .005 || (sc > top - .005 && nc > fit)) { top = sc; fit = nc; at = k; } }
+      return { ...b, k: at, full: b.s, s: top };
+    }
     if (b.s <= .5) return b;
     for (let k = 0; k < tpls.length; k++) { const sc = nccAt(tpls[k], b.x, b.y); if (sc > b.s) b = { ...b, s: sc, k }; }
     return { ...b, full: b.s, s: idAt(tpls[b.k], b.x, b.y, tpls[0]) };
   };
-  if (near) return finish(exact(near.x - 2, near.x + 2, near.y - 2, near.y + 2));
+  if (near) {
+    let n = exact(near.x - 2, near.x + 2, near.y - 2, near.y + 2);
+    // the last spot no longer fits the few frames tried (big seconds just appeared): every frame there, one of them is this second
+    if (n.s < .9 && near.x >= 0 && near.y >= 0 && near.x <= NW - w && near.y <= NH - w) for (let k = 0; k < tpls.length; k++) { const sc = nccAt(tpls[k], near.x, near.y); if (sc > n.s) n = { s: sc, x: near.x, y: near.y, k }; }
+    return finish(n);
+  }
   // coarse: the band (no numbers on it, from several moments, as the icon greys out) and the middle frame (numbers and all),
   // each keeping its own 4 best spots, then exactly around each spot
   const st = Math.max(2, Math.round(w / 8)), sub = w >= 24 ? 2 : 1, tops = [[], []], bands = bandProbes(tpls, lastK);
@@ -90,6 +102,7 @@ function takenByBetter(i, hit) {
   return false;
 }
 export const MATCH = .8;
+const HOLD = .6;   // the score an icon already found may drop to while its countdown covers it
 if (new URLSearchParams(location.search).has("debug")) /** @type {any} */ (window).__bw = { setColorMin: (v) => { COLOR_MIN = v; }, idAt, get NG() { return NG; }, get cd() { return lastColorDiff; }, nccAt, searchTpl, atSize, findSize, rowSearch, TPL, pos, known, best, get NW() { return NW; }, get NH() { return NH; }, preset: () => preset() };   // the countdown numbers look alike on every icon; the sprite behind them must match too
 // The game may run at another size than when it was recorded (windowed vs full screen): the frames are resampled to the size
 // the icon has now. That size is found by trying every size and kept per buff (b.tplW).
@@ -137,11 +150,14 @@ let lastFrameSeen = -1;
 const resized = {};   // when the recording's own size was last tried, per buff
 const slow = createSlowWatch({ limitMs: 150, times: 8, onSlow: (ms) => areaNotice(`Reading buffs takes ${ms} ms each time, which makes this page slow. Make the watch area smaller, or track fewer buffs.`) });
 let wasStopped = false;
+// when each buff was first not found: it has to stay away that long before the alert
+const missSince = {};
+const forgetMisses = () => { for (const k of Object.keys(missSince)) delete missSince[k]; };
 export async function tick() {
   if (busy) return;
   if (!reading.on()) { wasStopped = true; return; }
   // after a stop every buff that was up gets its grace time again, so starting does not sound old alerts
-  if (wasStopped) { wasStopped = false; const now = Date.now(); for (const k of Object.keys(was)) if (was[k]) seenAt[k] = now; }
+  if (wasStopped) { wasStopped = false; forgetMisses(); const now = Date.now(); for (const k of Object.keys(was)) if (was[k]) seenAt[k] = now; }
   const started = performance.now();
   await look();
   slow.note(performance.now() - started);
@@ -155,7 +171,7 @@ async function look() {
   if (useProc && !rec && t0 - frameAt > 6000) {
     if (!frozenShown) { set_frozenShown(true); banner("No new picture from the shared window (minimised, covered, or the share is stuck). Buffs are not judged until it updates; stop and share it again if this stays."); }
     preset().buffs.forEach((b, i) => { if (!b.off) setStatus(i, "grey", "no new picture from the game window"); });
-    return;
+    forgetMisses(); return;
   }
   if (frozenShown && useProc && t0 - frameAt <= 6000) { set_frozenShown(false); $("banner")?.classList.remove("on"); }
   if (useProc && !rec && frameCount === lastFrameSeen && t0 - lastFull < 1000) { perf.skipped++; return; }
@@ -165,7 +181,7 @@ async function look() {
   if (!rec && unchanged() && t0 - lastFull < 1000 && preset().buffs.every((b) => b.off || b.tplW || !TPL[b.name] || Date.now() - (sweepDone[b.name] || 0) < 30000)) { perf.skipped++; busy = false; return; }
   lastFull = t0;
   // a map change fades the screen to black for a moment: every buff keeps its state, nothing is judged or learned meanwhile
-  if (screenDark()) { const now = Date.now(); for (const k of Object.keys(was)) if (was[k]) seenAt[k] = now; for (const t of Object.values(TRK)) t.lastAt = now; lastDarkAt = now; perf.dark = (perf.dark || 0) + 1; busy = false; perf.ms += performance.now() - t0; return; }
+  if (screenDark()) { forgetMisses(); const now = Date.now(); for (const k of Object.keys(was)) if (was[k]) seenAt[k] = now; for (const t of Object.values(TRK)) t.lastAt = now; lastDarkAt = now; perf.dark = (perf.dark || 0) + 1; busy = false; perf.ms += performance.now() - t0; return; }
   try {
     const buffs = preset().buffs;
     for (let i = 0; i < buffs.length; i++) try { checkBuff(buffs[i], i); } catch (e) { console.warn(e); setStatus(i, "grey", "error: " + e.message); }
@@ -210,26 +226,49 @@ function checkBuff(b, i) {
         if (r && r.s >= MATCH) { b.tplW = other; delete b.castW; save(); tpls = at; hit = r; }
       }
       if (hit && hit.s >= MATCH && takenByBetter(i, hit)) hit = { ...hit, s: Math.min(hit.s, MATCH - .01) };
+      // the game's own looks have no countdown numbers, so in the last minute an icon already found here scores lower: it stays at its own spot
+      if (hit && hit.s < MATCH && hit.s >= HOLD && tpls[0].game && was[i] && pos[i] && Math.abs(hit.x - pos[i].x) <= 2 && Math.abs(hit.y - pos[i].y) <= 2 && (leftOf(i) ?? 0) <= 75 && !takenByBetter(i, hit)) hit = { ...hit, s: MATCH };
       if (hit) best[i] = hit.s;
       if (hit && hit.s >= MATCH) {
         pos[i] = known[i] = { x: hit.x, y: hit.y }; lastK[i] = hit.k; if (hit.s >= .9) learn(tpls[hit.k], hit.x, hit.y); if (b.tplW) rememberSize(b); seenAt[i] = Date.now(); if (!was[i]) upSince[i] = Date.now(); /** @type {any} */ (window).__lastSeen = Date.now();
-        endAlert(i);
+        endAlert(i); delete missSince[i];
         const left = tpls[hit.k].left, rd = digRead(b, hit.x, hit.y, b.tplW);
-        const s = readClock(i, b, rd, left), secs = s < 60 ? Math.max(1, Math.round(s)) : null;
+        const s = readClock(i, b, rd, left), secs = s > 0 && s < 60 ? Math.max(1, Math.round(s)) : null;
         if (secs != null && b.countAt && secs <= b.countAt && secs !== lastSec[i]) { lastSec[i] = secs; countdownStep(b, secs); }
-        setStatus(i, "on", sayLeft(s) + ` · ${Math.round(hit.s * 100)}%`);   // the time is an indication only: up or gone is decided by the icon
+        setStatus(i, "on", (s > 0 ? sayLeft(s) : "up") + ` · ${Math.round(hit.s * 100)}%`);   // the time is an indication only: up or gone is decided by the icon
         was[i] = true;
         followSure(b, i, hit, tpls);
-      } else if (followOn(b, i)) {
-        // not matched by the recording, but followed by its own live picture (see "learning from the game")
-      } else if (was[i] && Date.now() - (seenAt[i] || 0) >= Math.max(GONE_MS, goneAfter(leftOf(i)))) {
-        setStatus(i, "gone", "recast"); lastSec[i] = null; was[i] = false; pos[i] = null;
-        recast(b.name, i);
-      } else if (!was[i]) setStatus(i, "grey", best[i] != null ? `not up · match ${Math.round(best[i] * 100)}%` : "not up");
+      } else if (countsOn(b, i)) {
+        delete missSince[i];
+      } else {
+        // not matched by the recording: maybe followed by its own live picture (see "learning from the game"); "held" = that picture is not there either
+        const followed = followOn(b, i);
+        if (followed === true) delete missSince[i];
+        else if (was[i]) missSince[i] ??= Date.now();
+        if (!followed) {
+          if (was[i] && Date.now() - missSince[i] >= Math.max(GONE_MS, goneAfter(leftOf(i)))) {
+            setStatus(i, "gone", "recast"); lastSec[i] = null; was[i] = false; pos[i] = null; delete missSince[i];
+            recast(b.name, i);
+          } else if (!was[i]) setStatus(i, "grey", best[i] != null ? `not up · match ${Math.round(best[i] * 100)}%` : "not up");
+        }
+      }
       // long unseen at this size: the game size may have changed, look again
       if (!was[i] && b.tplW && !b.castW && !SIZES[sizeKey()] && Date.now() - (/** @type {any} */ (window).__lastSeen || 0) > 20000 && Date.now() - (lastSize[i] || 0) > 20000) { lastSize[i] = Date.now(); delete b.tplW; }
     }
   }
+}
+// The icon no longer matches but its big countdown is still at the same spot and agrees with the clock: it is the same buff,
+// still running (the numbers cover much of the picture in the last minute).
+function countsOn(b, i) {
+  const p = pos[i], left = leftOf(i);
+  if (!was[i] || !p || !b.tplW || left == null) return false;
+  const rd = digRead(b, p.x, p.y, b.tplW);
+  if (rd?.secs == null || Math.abs(rd.secs - left) > 3) return false;
+  seenAt[i] = Date.now();
+  const now = readClock(i, b, rd, left);
+  setStatus(i, "on", sayLeft(now) + " · counting");
+  if (b.countAt && now <= b.countAt && Math.round(now) !== lastSec[i]) { lastSec[i] = Math.max(1, Math.round(now)); countdownStep(b, lastSec[i]); }
+  return true;
 }
 export const lastSize = {}, sizeTried = {}, sweepDone = {};
 
