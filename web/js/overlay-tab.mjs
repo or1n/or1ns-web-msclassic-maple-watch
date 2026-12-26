@@ -1,5 +1,6 @@
 // The overlay tabs of Maple Watch: Setup (watch areas), Alerts, Vitals. One document (overlay v4, /api/overlay) shared by all three, one undo history,
 // one autosave with the rev check. The session bar sits above every tab; Profile is a separate page tab.
+import { createKeeper } from "/shared/js/keep-nodes.mjs";
 import { html, render } from "/shared/js/view.mjs";
 import { toast } from "/shared/js/feedback.mjs";
 import { ask } from "/shared/js/dialog.mjs";
@@ -30,7 +31,8 @@ export function mountOverlayTab(root, deps) {
     onChange: (s) => { ui.status = { state: s.status === "dirty" ? "saving" : s.status === "conflict" ? "error" : s.status, text: s.msg }; if (s.status === "conflict") toast(s.msg, { tone: "warn" }); syncOut(); redraw(); tabs[tab]?.refresh?.(); },
     after: (d) => { d.parts.buffs.on = d.elements.some((e) => e.kind === "alert" && e.on && e.trigger?.source === "buff"); },
   });
-  const common = { wide: () => root.getBoundingClientRect().width >= 1250, pictureMs: () => { const f = pr().fps; return f ? 1000 / f : 1e9; }, store, ui, deps, toast, sections: memoryStore, redraw, values, grab: deps.grab, buffs: () => presetBuffs().map((b, i) => ({ id: b.id ?? i + 1, name: b.name })), cap, capHost, goto: (t) => { location.hash = "#" + t; } };
+  const keeper = createKeeper();   // the cards moved into a tab stay in the page on every other tab
+  const common = { keeper, wide: () => root.getBoundingClientRect().width >= 1250, pictureMs: () => { const f = pr().fps; return f ? 1000 / f : 1e9; }, store, ui, deps, toast, sections: memoryStore, redraw, values, grab: deps.grab, buffs: () => presetBuffs().map((b, i) => ({ id: b.id ?? i + 1, name: b.name })), cap, capHost, goto: (t) => { location.hash = "#" + t; } };
   common.profiles = createProfileCards({ store, deps, toast, redraw, confirm: (title, text, ok) => ask({ title, text, ok }), refresh: () => { redraw(); tabs[tab]?.refresh?.(); } });
   const tabs = /** @type {Record<string, any>} */ ({ setup: createSetupTab(common), alerts: null, vitals: null });
   // Alerts and UI share one module that is only fetched when one of those tabs is first opened; until then the tab shows a progress line (retry on error).
@@ -79,6 +81,7 @@ export function mountOverlayTab(root, deps) {
     render(html`<div class="ui-topline">${barSlot}<div class="row"><span class="ui-savestate" role="status" data-state=${ui.status.state}>${ui.status.text}</span>${shareChip(deps, ui, cap())}
         <label class="field" title=${previewLine(pr())}>Preview speed<select class="select" aria-label="Preview speed" @change=${(e) => { pmode = e.target.value; localStorage.setItem("mw.preview", pmode); redraw(); }}>${PREVIEW_MODES.map((m) => html`<option value=${m} ?selected=${m === pmode}>${{ auto: "Auto", low: "Low (1/s)", smooth: "Smooth" }[m]}</option>`)}</select></label></div></div>`, barHost);
     render(html`<div class="ui-stack">${store.state.loaded ? (t ? t.view() : waiting) : html`<p class="note" role="status">${ui.status.text}</p>`}</div>`, root);
+    keeper.park();
     if (store.state.loaded) t?.after?.();
     fit();
   }

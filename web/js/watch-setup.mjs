@@ -29,12 +29,11 @@ export function foundPart(id, rec) {
 }
 /** A reader record counts as read only when it actually holds something. */
 export const isRead = (rec) => !!(rec && (rec.rect || rec.value != null || rec.text));
-/** @param {{ store: any, ui: any, deps: any, wide: () => boolean, pictureMs: () => number, toast: Function, sections: any, redraw: () => void, cap: () => any, capHost: HTMLElement, profiles?: any }} c */
+/** @param {{ store: any, ui: any, deps: any, wide: () => boolean, pictureMs: () => number, toast: Function, sections: any, redraw: () => void, cap: () => any, capHost: HTMLElement, profiles?: any, keeper: { node: (id: string) => HTMLElement | null } }} c */
 export function createSetupTab(c) {
   const { store, ui, deps } = c, host = document.createElement("div"); host.className = "ui-aspect-host";
   let editor = /** @type {any} */ (null), sel = "buff";
-  const held = {};   // lit takes a card out of the page on a tab change: keep the element, getElementById would not find it again
-  const node = (id) => { const n = (held[id] ||= document.getElementById(id)); if (n) n.hidden = false; return n; };
+  const node = (id) => c.keeper.node(id);   // parked in the page while another tab shows
   const aspect = () => { const g = deps.grab(); return g?.w ? g.w / g.h : 16 / 9; };
   const recs = () => { const r = deps.lastRead(), m = deps.mapRecord(); return { hp: r.hp, mp: r.mp, exp: r.exp, vitals: r.exp || r.hp || r.mp, map: m, buff: deps.buffReads()[0] }; };
   const pushBuff = (a) => deps.brCore.setArea({ x: a.x / 100, y: a.y / 100, w: a.w / 100, h: a.h / 100 });

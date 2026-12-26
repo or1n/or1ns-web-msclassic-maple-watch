@@ -10,7 +10,7 @@
 
 ## What it does
 
-It reads only the game window you choose to share: nothing is injected and no game memory is read. The browser always makes you pick the window yourself; with MWatch running the page names the right one and warns when the shared picture is not the game. [MWatch](https://github.com/or1n/or1ns-web-msclassic-mwatch) is its Windows companion, which draws the result over the game.
+The share stays on while you move between the page's tabs, and an app update waits until you stop sharing. It reads only the game window you choose to share: nothing is injected and no game memory is read. The browser always makes you pick the window yourself; with MWatch running the page names the right one and warns when the shared picture is not the game. [MWatch](https://github.com/or1n/or1ns-web-msclassic-mwatch) is its Windows companion, which draws the result over the game.
 
 ## Features
 

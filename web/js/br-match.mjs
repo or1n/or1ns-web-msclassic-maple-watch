@@ -49,7 +49,6 @@ export async function sessionOf(b) {
   const hit = await SESSIONS.newest(b.name, b.session);
   if (hit && hit !== b.session) { b.session = hit; save(); } return hit;
 }
-/** @type {any} */ (window).__holdReload = () => /** @type {any} */ ($("stop"))?.disabled === false;   // while sharing, a hub update waits instead of ending the share
 export const TPL = {};   // per buff name: [{ t, left, w, g, m, src }]
 // a buff with no recording is recognised from the game's own looks (frame, picture, shade 0..15); one with a recording keeps using it
 async function gameTemplates(b) {

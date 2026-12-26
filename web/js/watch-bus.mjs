@@ -12,3 +12,5 @@ export const shareBus = {
   /** A reader that has no picker asks the owner to open it. */
   ask: { share: () => {}, stop: () => {} },
 };
+// while sharing, an app update waits instead of reloading the page and ending the share (shared/js/live-reload.mjs asks)
+if (typeof window !== "undefined") /** @type {any} */ (window).__holdReload = () => !!current;

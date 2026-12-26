@@ -22,7 +22,7 @@ import { shareCard } from "/maple-watch/js/share-cta.mjs";
 import { showCard, buffsToggle } from "/maple-watch/js/panel-props.mjs";
 import { styleCard, textCard, barsCard, buffsCard } from "/maple-watch/js/vitals-look-editor.mjs";
 
-/** @param {{ store: any, ui: any, deps: any, wide: () => boolean, pictureMs: () => number, values: (pick?: number) => any, grab: () => any, toast: Function, sections: any, redraw: () => void, buffs: () => { id: number, name: string }[], profiles?: any }} c @param {"alert" | "panel"} kind */
+/** @param {{ store: any, ui: any, deps: any, wide: () => boolean, pictureMs: () => number, values: (pick?: number) => any, grab: () => any, toast: Function, sections: any, redraw: () => void, buffs: () => { id: number, name: string }[], profiles?: any, keeper: { node: (id: string) => HTMLElement | null } }} c @param {"alert" | "panel"} kind */
 export function createElementsTab(c, kind) {
   const { store, ui } = c, canvasHost = document.createElement("div"), noun = kind === "alert" ? "Alert" : "Panel";
   canvasHost.className = "ui-aspect-host";
@@ -120,9 +120,8 @@ export function createElementsTab(c, kind) {
     const e = cur(), s = e?.kind === "alert" ? e.trigger?.source : "", str = e?.parts.text?.str;
     if ((s === "hp" || s === "mp") && str && c.deps.hpmp.config()[s].on && c.deps.hpmp.config()[s].text !== str.slice(0, 40)) c.deps.hpmp.change(s, { text: str.slice(0, 40) });
   }
-  const held = {};   // lit takes a card out of the page on a tab change: keep the element, getElementById would not find it again
   const history = () => html`<button class="btn btn--sm" type="button" ?disabled=${!store.history.canUndo} @click=${() => store.undo()}>Undo</button><button class="btn btn--sm" type="button" ?disabled=${!store.history.canRedo} @click=${() => store.redo()}>Redo</button>`;
-  const node = (id) => { const n = (held[id] ||= document.getElementById(id)); if (n) n.hidden = false; return n; };
+  const node = (id) => c.keeper.node(id);   // parked in the page while another tab shows
   let last = "";   // this tab's own selection: coming back (or a first visit) shows it instead of an empty property column
   function keepSelected() { if (cur()) { last = ui.sel; return; } const e = mine().find((x) => x.id === last) ?? mine()[0]; if (e) { last = ui.sel = e.id; editor?.select([itemOf(store.doc, e)]); } }
   return {
