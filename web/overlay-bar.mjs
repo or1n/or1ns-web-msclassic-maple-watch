@@ -7,10 +7,14 @@ import { OP_STYLES, barOps } from "../formulas/vitals-skins.mjs";
 
 const GAUGE = "/data/sprites/hud/gauge/", KINDS = ["hp", "mp", "exp"];
 const FILL = { hp: "#e2483f", mp: "#3f7fe2", exp: "#e2c13f" };
-const PICS = typeof Image === "function" ? Object.fromEntries(KINDS.flatMap((k) => ["frame", "fill"].map((n) => [`${n}-${k}`, Object.assign(new Image(), { src: `${GAUGE}${n}-${k}.png` })]))) : {};
 const img = (u) => (typeof Image === "function" ? Object.assign(new Image(), { src: u }) : null);
-const PANEL = img(GAUGE + "panel.png"), LABEL = Object.fromEntries(KINDS.map((k) => [k, img(GAUGE + `label-${k}.png`)]));
-const BACK = img("/data/sprites/ui/StatusBar/gauge/canvas_gaugeBack.png");   // the trough behind the fill (1 x 16, grey gradient), stretched
+// The gauge pictures are asked for when something is first drawn with them, not when the page opens.
+let G = null;
+const gauge = () => (G ??= {
+  pics: Object.fromEntries(KINDS.flatMap((k) => ["frame", "fill"].map((n) => [`${n}-${k}`, img(`${GAUGE}${n}-${k}.png`)]))),
+  panel: img(GAUGE + "panel.png"), label: Object.fromEntries(KINDS.map((k) => [k, img(GAUGE + `label-${k}.png`)])),
+  back: img("/data/sprites/ui/StatusBar/gauge/canvas_gaugeBack.png"),   // the trough behind the fill (1 x 16, grey gradient), stretched
+});
 let FONT = null;   // the game's own bitmap number font (statusbar-gauge: 0-9 [ ] / % . ,), loaded once from the hub's own extract
 if (typeof fetch === "function") fetch("/data/game/vitals-fonts.json").then((r) => r.json()).then((j) => { const f = j.fonts["statusbar-gauge"]; f.img = img(f.atlas); f.by = new Map(f.glyphs.map((g) => [g.ch, g])); FONT = f; }).catch(() => {});
 const ready = (i) => !!i && i.complete && i.naturalWidth > 0;
@@ -20,9 +24,9 @@ let fontLoading = null;
 export function ensureGameFont() { if (!fontLoading && typeof FontFace === "function" && typeof document !== "undefined") { fontLoading = new FontFace(GAME_FONT, "url(/data/sprites/hud/font/NotoSansKRMedium.ttf)").load().then((f) => { document.fonts.add(f); return true; }).catch(() => false); } return fontLoading || Promise.resolve(false); }
 export const fontFamily = (name) => (name === "game" ? GAME_FONT : name);
 /** True when the panel picture is loaded (info and buffs panels need it). */
-export const panelReady = () => ready(PANEL);
+export const panelReady = () => ready(gauge().panel);
 /** True when the game gauge pictures for this stat are loaded. */
-export const gameReady = (stat) => ready(PANEL) && ready(LABEL[stat]) && ready(FONT?.img) && ready(PICS[`frame-${stat}`]) && ready(PICS[`fill-${stat}`]);
+export const gameReady = (stat) => [gauge().panel, gauge().label[stat], FONT?.img, gauge().pics[`frame-${stat}`], gauge().pics[`fill-${stat}`]].map(ready).every(Boolean);
 
 /** The frame is 16 px tall with 4 px edges (3 slices), the fill is 14 px tall cut at the percentage; scale = whole number that fits the box height. */
 export const PANEL_STOPS = ["#53585c", "#383c3f", "#232628"];
@@ -37,7 +41,7 @@ export function vertical(ctx, r, stops) {
 const TINT = new Map(), INKED = new Map();
 /** The HP / MP / EXP word picture repainted in one colour (cached): the game's letters are white, unreadable on the white background. */
 export function inkLabel(stat, color) {
-  const im = LABEL[stat], key = stat + color; if (!ready(im)) return null;
+  const im = gauge().label[stat], key = stat + color; if (!ready(im)) return null;
   if (!INKED.has(key)) { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext("2d"); x.drawImage(im, 0, 0);
     // the letters are the light pixels; the dark edge around them is dropped, else the word turns into a solid blob
     const d = x.getImageData(0, 0, c.width, c.height), rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
@@ -75,9 +79,9 @@ export function drawStripes(ctx, gx, y, inner, s, filled, style, colour = "") {
 }
 /** The gauge alone at (gx, y): gauge width gw, scale s: trough, fill cut at f, the 10 % marks (stripes style), the 3-slice frame on top. Height 16 s. */
 export function drawGauge(ctx, gx, y, gw, s, stat, f, stripes = "soft", markColour = "") {
-  const fr = PICS[`frame-${stat}`], fl = PICS[`fill-${stat}`], fh = 16 * s, e = 4 * s, fw = fr.naturalWidth, inner = Math.max(0, gw - 2 * s), pv = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+  const fr = gauge().pics[`frame-${stat}`], fl = gauge().pics[`fill-${stat}`], fh = 16 * s, e = 4 * s, fw = fr.naturalWidth, inner = Math.max(0, gw - 2 * s), pv = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = "#0e101a"; fillSnapped(ctx, gx + s, y + s, inner, 14 * s);   // solid base under the game's trough picture
-  if (ready(BACK)) drawPixels(ctx, BACK, 0, 1, 1, 14, gx + s, y + s, inner, 14 * s);
+  if (ready(gauge().back)) drawPixels(ctx, gauge().back, 0, 1, 1, 14, gx + s, y + s, inner, 14 * s);
   const srcW = Math.round(fl.naturalWidth * f), dstW = inner * f;
   if (srcW > 0 && dstW > 0) drawPixels(ctx, fl, 0, 0, srcW, fl.naturalHeight, gx + s, y + s, dstW, 14 * s);
   drawStripes(ctx, gx, y, inner, s, dstW, stripes, markColour);
@@ -102,10 +106,10 @@ export function drawLabel(ctx, pic, stat, x, y, s, track = 0) {
   [0, ...cuts].forEach((from, i) => { const to = i < cuts.length ? cuts[i] + 1 : w; drawPixels(ctx, pic, from, 0, to - from, h, x + (from + i * track) * s, y, (to - from) * s, h * s); });
 }
 /** The HP / MP / EXP word picture, or null. */
-export const labelImage = (stat) => (ready(LABEL[stat]) ? LABEL[stat] : null);
+export const labelImage = (stat) => (ready(gauge().label[stat]) ? gauge().label[stat] : null);
 /** One gauge block as the game lays it out: the word with its small value on top (13 k), the gauge below. */
 export function drawGaugeBlock(ctx, gx, top, gw, k, stat, f, text) {
-  const lb = LABEL[stat], pv = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+  const lb = gauge().label[stat], pv = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
   drawSprite(ctx, lb, gx, top, lb.naturalWidth * k, lb.naturalHeight * k);
   if (text) drawValue(ctx, text, gx + (lb.naturalWidth + 2) * k, top + 5 * k, k);
   ctx.imageSmoothingEnabled = pv; drawGauge(ctx, gx, top + 14 * k, gw, k, stat, f);

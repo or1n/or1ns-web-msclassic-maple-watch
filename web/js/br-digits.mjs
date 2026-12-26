@@ -117,14 +117,16 @@ restoreFromHub();
 export let CDT = null;
 fetch("/data/game/countdown-digits.json").then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) CDT = prepareCountdown(j); }).catch(() => {});
 // the game's small minute digits as pictures (ui/Basic/ItemNo), for the captures where they are too soft for the pixel test
-let GLYPHS = [];
-Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => new Promise((res, rej) => {
+// Asked for at the first digit read, not when the page opens.
+let GLYPHS = [], glyphsAsked = false;
+const askGlyphs = () => { if (glyphsAsked) return; glyphsAsked = true; Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => new Promise((res, rej) => {
   const im = new Image();
   im.onload = () => { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext("2d"); x.drawImage(im, 0, 0); res(minuteGlyph(n, { w: c.width, h: c.height, rgba: x.getImageData(0, 0, c.width, c.height).data })); };
   im.onerror = rej; im.src = `/data/sprites/ui/Basic/ItemNo/${n}.png`;
-}))).then((all) => { GLYPHS = all; }).catch(() => {});
+}))).then((all) => { GLYPHS = all; }).catch(() => { glyphsAsked = false; }); };
 function digReadGame(g, w) {
   if (!CDT || w < 32 || w > 36) return null;
+  askGlyphs();
   const off = Math.floor((w - 32) / 2), cells = new Array(1024);
   for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
     const q = ((y + off) * w + x + off) * 3, r = g[q], gr = g[q + 1], bl = g[q + 2];

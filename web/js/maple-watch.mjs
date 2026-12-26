@@ -14,7 +14,6 @@ import { reading as readingGate } from "/maple-watch/js/reading-gate.mjs";
 import { buffReads } from "/maple-watch/js/br-match2.mjs";
 import { pos as posNow } from "/maple-watch/js/br-match.mjs";   // never above buff-reader: the reader modules import each other
 import { mountOverlayTab } from "/maple-watch/js/overlay-tab.mjs";
-import { startBrowserAlerts } from "/maple-watch/js/browser-alerts.mjs";
 import { createValues } from "/maple-watch/js/overlay-values.mjs";
 import { playChosen, nags } from "/maple-watch/js/br-core.mjs";
 import { pipCanvas, drawBuffs } from "/maple-watch/js/br-ui.mjs";
@@ -176,8 +175,11 @@ const overlayDeps = {
   mapInfo: () => { const m = mapReader.current, name = m?.name || (clock.current != null ? mapNames.get(clock.current) || "" : ""); return { name, confidence: m ? m.confidence : null, state: !name ? "none" : m && m.confidence >= 0.9 ? "ok" : "warn" }; },
 };
 const overlayTab = mountOverlayTab($("overlayHost"), overlayDeps);
-startBrowserAlerts({ doc: () => overlayTab.store.doc, values: createValues(overlayDeps), reading: () => lastReading, sharing: () => !!fullFrame(), perHour: () => sessions.snapshot().perHour ?? null,
-  chime: playChosen, canvas: pipCanvas, goneBuffs: () => Object.keys(nags).map(Number) });
+// Browser alerts only ever have something to draw while the window is shared: their drawing modules are loaded at the first share.
+const alertDeps = { doc: () => overlayTab.store.doc, values: createValues(overlayDeps), reading: () => lastReading, sharing: () => !!fullFrame(), perHour: () => sessions.snapshot().perHour ?? null,
+  chime: playChosen, canvas: pipCanvas, goneBuffs: () => Object.keys(nags).map(Number) };
+let alertsStarted = false;
+shareBus.on((stream) => { if (!stream || alertsStarted) return; alertsStarted = true; import("/maple-watch/js/browser-alerts.mjs").then((m) => m.startBrowserAlerts(alertDeps), () => { alertsStarted = false; }); });
 initTabs({ onHistory: openHistory, onShow: (id) => { loadMaps(); if (["setup", "alerts", "vitals"].includes(id)) overlayTab.show(id); } });
 settleLayout($("watch-grid"), { quietMs: 60 });   // T15: safety net only: reveals once the grid reported its first pack plus a short quiet time (the causes are reserved below)
 // One window, no page scroll: every tab fills the window below its own top edge (CSS `.ui-cols`, `.ui-shell-pages`); the footer and jump buttons are hidden here.
