@@ -127,14 +127,14 @@ prev.addEventListener("click", (e) => {
 // ---- picker: active buff skills and potions/food from the hub's catalogs ----
 let SKILLS = [], ITEMS = [];
 var SKILLDUR = {};   // var: pushState may ask for a duration before this module has run
-// seconds per skill level, keyed by the meowdb page path "job/skill" (data/knowledge/skill-durations.json)
+// seconds per skill level from the game files, by skill name (the last part of the skill's "job/skill" key)
 const durKeyOf = (s) => String(s?.source_url || "").split("/skills/")[1] || "";
-export function durTable(b) { return (b?.durKey && SKILLDUR?.[b.durKey]) || null; }
+export function durTable(b) { return (b?.durKey && SKILLDUR?.[b.durKey.split("/")[1]]) || null; }
 // the real length of a buff (buff-length.mjs): the game's own when it is known, else what was measured
 export function realDur(b) { return lengthOf(b, durTable(b)); }   // a function, not a const: modules in a cycle may ask early
 export const fmtDur = (sec) => (sec >= 60 ? Math.floor(sec / 60) + " min" + (sec % 60 ? " " + (sec % 60) + " s" : "") : sec + " s");
 async function loadLists() {
-  try { SKILLDUR = (await (await fetch("/data/knowledge/skill-durations.json")).json()).skills || {}; } catch {}
+  try { SKILLDUR = (await (await fetch("/api/skill-durations")).json()).skills || {}; } catch {}
   try { const j = await (await fetch("/api/skills")).json(); SKILLS = Array.isArray(j.skills) ? j.skills : []; } catch {}
   try { const j = await (await fetch("/api/buffs")).json(); ITEMS = (j.buffs || []).filter((x) => x.duration_min > 0); } catch {}
   // every buff gets its clean icon from the files (by name), not the recorded one
