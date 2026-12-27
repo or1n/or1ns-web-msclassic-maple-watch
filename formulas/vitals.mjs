@@ -136,7 +136,7 @@ export function findLines(W, ww, hh, fonts, region = { x: 0, y: 0, w: ww, h: hh 
 }
 
 const num = (s) => Number(String(s).replace(/,/g, ""));
-const HP_MP = /^\[?(\d[\d,]*)\/(\d[\d,]*)\]?$/, EXP = /^(\d[\d,]*)\[(\d+(?:\.\d+)?)%?\]?$/, EXP_NUM = /^(?:\d{1,3}(?:,\d{3})+|\d{1,10})$/, EXP_PCT = /^\[?(\d{1,3}\.\d{1,2})%?\]?$/;
+const HP_MP = /^\[?(\d[\d,]*)\/(\d[\d,]*)\]?$/, EXP = /^(\d[\d,]*)\[(\d+\.\d{2})%?\]?$/, EXP_NUM = /^(?:\d{1,3}(?:,\d{3})+|\d{1,10})$/, EXP_PCT = /^\[?(\d{1,3}\.\d{1,2})%?\]?$/;
 
 /** Turns found lines into the vitals. colourAt(x, y) -> [r, g, b] tells the red HP gauge from the blue MP gauge when the two lines are not told apart by place. */
 export function parseVitals(lines, colourAt = null) {
@@ -174,6 +174,11 @@ export function parseVitals(lines, colourAt = null) {
   return out;
 }
 
+// A scaled picture read at the wrong width still matches slivers of digits ("4/7" for "1596/1596"). Those score below this, a real line above it.
+export const SURE = 0.8;
+/** Is an HP or MP reading from this kind of pass good enough to show? Nothing is better than a wrong number. */
+const sure = (k, v, how) => k === "exp" || how !== "loose" || v.score >= SURE;
+
 /** Finds and reads everything in one go: the bottom part of the picture is searched (the status bar is there). */
 export function scanFrame(rgba, w, h, fonts, opts = {}) {
   const region = opts.region || { x: 0, y: Math.floor(h * 0.6), w, h: h - Math.floor(h * 0.6) };
@@ -183,9 +188,11 @@ export function scanFrame(rgba, w, h, fonts, opts = {}) {
   for (const [name, P] of /** @type {Array<[string, Pass]>} */ ([["strict", STRICT], ["loose", LOOSE]])) {
     if (vitals.hp && vitals.mp && vitals.exp) break;
     const Wp = whiteness(rgba, w, h, P.lo, P.hi), ls = findLines(Wp, w, h, fonts, region, P), v = parseVitals(ls, colourAt); lines.push(...ls);
-    for (const k of ["hp", "mp", "exp"]) if (!vitals[k] && v[k]) { vitals[k] = v[k]; how[k] = name; }
+    for (const k of ["hp", "mp", "exp"]) if (!vitals[k] && v[k] && sure(k, v[k], name)) { vitals[k] = v[k]; how[k] = name; }
     if (!W || name === "loose") W = Wp; if (name === "loose" && Object.values(how).includes("loose")) loose = true;
   }
+  // on a scaled picture one bar alone is a fragment more often than a bar: both, or neither
+  for (const [k, other] of [["hp", "mp"], ["mp", "hp"]]) if (how[k] === "loose" && !vitals[other]) vitals[k] = null;
   const P = loose ? LOOSE : STRICT, box = (k) => vitals[k] && { box: vitals[k].box, font: vitals[k].font, tolerance: how[k] };
   return { W, lines, vitals, tolerance: loose ? "loose" : "strict", levels: P, boxes: { hp: box("hp"), mp: box("mp"), exp: box("exp") } };
 }
@@ -196,8 +203,9 @@ export function readVitals(W, w, h, boxes, fonts, P = STRICT) {
   for (const k of ["hp", "mp", "exp"]) {
     const b = boxes[k]; if (!b) continue; const font = fonts.find((f) => f.name === b.font); if (!font) continue;
     const r = readBox(W, w, h, { x: b.box.x, y: b.box.y, w: b.box.w + 4, h: b.box.h }, font, b.tolerance === "loose" ? LOOSE : P); if (!r) continue;
+    const how = b.tolerance === "loose" ? "loose" : "strict";
     const parsed = parseVitals([{ text: r.text, box: { x: r.x, y: r.y, w: r.w, h: font.height }, font: font.name, score: r.score }]);
-    if (k === "exp" && parsed.exp) out.exp = parsed.exp; else if (k !== "exp" && (parsed.hp || parsed.mp)) out[k] = parsed.hp || parsed.mp;
+    if (k === "exp" && parsed.exp) out.exp = parsed.exp; else if (k !== "exp" && (parsed.hp || parsed.mp) && sure(k, parsed.hp || parsed.mp, how)) out[k] = parsed.hp || parsed.mp;
   }
   return out;
 }

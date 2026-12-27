@@ -48,7 +48,7 @@ function onWorker(e) {
   if (m.type === "scan") {
     S.scanMs = m.ms; S.lines = m.lines;
     if (S.scanKey === "all") {
-      if (m.vitals.hp || m.vitals.mp || m.vitals.exp) { S.boxes = mergeBoxes(S.boxes, m.boxes); S.tol = m.tolerance; S.misses = 0; S.boxY0 = lastGrab.y0; rememberWidth(cap.size.w, S.width); S.empty = 0; apply(m.vitals); S.status = "Reading"; } else if (!S.boxes && emptySearch(S)) gaveUp();
+      if (m.vitals.hp || m.vitals.mp || (m.vitals.exp && S.boxes)) { S.boxes = mergeBoxes(S.boxes, m.boxes); S.tol = m.tolerance; S.misses = 0; S.boxY0 = lastGrab.y0; rememberWidth(cap.size.w, S.width); S.empty = 0; apply(m.vitals); S.status = "Reading"; } else if (!S.boxes && emptySearch(S)) gaveUp();
     } else {   // an HP and MP area and an EXP area: each is scanned on its own, then the finds are put together
       S.part = S.part || { boxes: {}, vitals: {} };
       for (const k of S.scanKey === "vitals" ? ["hp", "mp"] : ["exp"]) { if (m.boxes?.[k]) S.part.boxes[k] = m.boxes[k]; if (m.vitals?.[k]) S.part.vitals[k] = m.vitals[k]; }
@@ -68,7 +68,7 @@ function onWorker(e) {
 }
 /** Said once when the bar is not found: searching goes on, but seldom, so the page stays quick. */
 function gaveUp() {
-  toast("The status bar is not found in the shared window, so searching has slowed to every 15 s. Show the bar, or choose where it is.",
+  toast("HP and MP are not readable in the shared window, so searching has slowed to every 15 s. Show the bar, or choose where it is.",
     { tone: "warn", timeout: 0, action: { label: "Choose the area", run: () => { location.hash = "setup"; findAgain(); } } });
 }
 function apply(v) {

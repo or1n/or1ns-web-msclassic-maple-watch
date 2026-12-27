@@ -18,16 +18,18 @@ The share stays on while you move between the page's tabs, and an app update wai
 | --- | --- |
 | **Setup** | Share the game, check what was read, place the watch areas, set shortcuts |
 | **Alerts** | Buff, HP, MP and EXP alerts: icon and key, text, effects, sounds, which buffs to track |
-| **UI** | The panel over the game: bars, details, backgrounds, padding, spacing and the buff row |
+| **UI** | The panel over the game: style presets (Game, White, Compact, Minimal, Top strip, Outline), bar styles, backgrounds, text placement, padding, spacing and the buff row |
 | **Sessions** | Live EXP per hour, time and drops per map, with pause and quick reset |
 
 The Alerts tab also adds a clock (24 or 12 hour, date or own pattern) and an EXP cover that hides the EXP on the game window with an empty status bar, one of 30 ready-made covers, a picture or text. Each tab keeps its own named profiles. MWatch follows the profile the page used last. With MWatch the overlay is drawn on the game window; without it, sounds play in the browser and a small always-on-top window shows the alerts.
 
 <details>
-<summary><b>More screenshots (3)</b></summary>
+<summary><b>More screenshots (4)</b></summary>
 <br>
 
 <img src="docs/screenshots/tab-alerts.png" width="900" alt="Alerts tab">
+
+<img src="docs/screenshots/alerts-cover.png" width="900" alt="Alerts tab with the EXP cover element">
 
 <img src="docs/screenshots/tab-ui.png" width="900" alt="UI tab">
 

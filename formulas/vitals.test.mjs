@@ -90,3 +90,27 @@ test("a single number is named by the colour of the gauge under it", () => {
   assert.equal(parseVitals(line, () => [200, 20, 10]).hp.cur, 1288);
   assert.equal(parseVitals(line).hp.cur, 1288);
 });
+
+/** The picture resampled by f (an interface size the reader did not guess), put at the bottom left of a full frame. */
+function shrunk(px, f) {
+  const out = new Uint8Array(W * H * 4).fill(40), y0 = H - Math.round(H * f);
+  for (let y = Math.max(0, y0); y < H; y++) for (let x = 0; x < Math.min(W, Math.round(W * f)); x++) for (let c = 0; c < 3; c++) {
+    let sum = 0; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) sum += px[(Math.min(H - 1, Math.floor((y - y0 + (j + 0.5) / 4) / f)) * W + Math.min(W - 1, Math.floor((x + (i + 0.5) / 4) / f))) * 4 + c];
+    out[(y * W + x) * 4 + c] = sum / 16;
+  }
+  return out;
+}
+
+test("four digit HP and MP are read exactly at the native size", { skip: !have }, () => {
+  const v = scanFrame(frame({ hp: "1596/1596", mp: "1189/1315" }), W, H, fonts).vitals;
+  assert.deepEqual([v.hp?.cur, v.hp?.max, v.mp?.cur, v.mp?.max], [1596, 1596, 1189, 1315]);
+});
+
+test("at other interface sizes a number is exact or not given at all, never a fragment such as 1/711", { skip: !have }, () => {
+  const px = frame({ hp: "1596/1596", mp: "1189/1315" });
+  for (const f of [0.5, 0.64, 0.75, 0.82, 0.9, 1.1, 1.25, 1.4]) {
+    const v = scanFrame(shrunk(px, f), W, H, fonts, { region: { x: 0, y: 0, w: W, h: H } }).vitals;
+    if (v.hp) assert.deepEqual([f, v.hp.cur, v.hp.max], [f, 1596, 1596]);
+    if (v.mp) assert.deepEqual([f, v.mp.cur, v.mp.max], [f, 1189, 1315]);
+  }
+});

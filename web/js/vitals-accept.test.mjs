@@ -5,12 +5,17 @@ import { acceptBar, acceptExp, covered, oldAreas } from "./vitals-accept.mjs";
 test("a new maximum needs two identical reads", () => {
   const s = {}, shown = { cur: 500, max: 1315 };
   assert.deepEqual(acceptBar(s, "hp", { cur: 400, max: 1315 }, shown), { cur: 400, max: 1315 });
-  assert.equal(acceptBar(s, "hp", { cur: 400, max: 13150 }, shown), null);
+  assert.equal(acceptBar(s, "hp", { cur: 400, max: 1415 }, shown), null);
   assert.equal(acceptBar(s, "hp", { cur: 400, max: 1315 }, shown).max, 1315);
-  assert.equal(acceptBar(s, "hp", { cur: 400, max: 13150 }, shown), null);   // the good read in between started over
-  assert.equal(acceptBar(s, "hp", { cur: 400, max: 13150 }, shown).max, 13150);
+  assert.equal(acceptBar(s, "hp", { cur: 400, max: 1415 }, shown), null);   // the good read in between started over
+  assert.equal(acceptBar(s, "hp", { cur: 400, max: 1415 }, shown).max, 1415);
   assert.equal(acceptBar(s, "mp", { cur: 9, max: 5 }, null), null);
   assert.equal(acceptBar(s, "mp", { cur: 1, max: 5 }, null).max, 5);
+});
+test("a wildly different maximum needs ten identical reads; a wrong first value is replaced that way", () => {
+  const s = {}, shown = { cur: 1, max: 711 }, real = { cur: 1596, max: 1596 };
+  for (let i = 0; i < 9; i++) assert.equal(acceptBar(s, "hp", real, shown), null);
+  assert.equal(acceptBar(s, "hp", real, shown).max, 1596);
 });
 test("rejected and held EXP is not shown", () => {
   assert.equal(acceptExp("rejected"), false);

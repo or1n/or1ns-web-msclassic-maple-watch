@@ -19,5 +19,11 @@ test("the search slows down once it keeps finding nothing", async () => {
 test("a 4K window is tried at the default and the other interface sizes", async () => {
   const { readWidths } = await import("./vitals-missing.mjs");
   assert.deepEqual(readWidths(3840), [1366, 1920, 2560, 1280, 3840]);
-  assert.deepEqual(readWidths(1366), [1366]);
+  assert.deepEqual(readWidths(1366), [1366, 683, 911]);
+});
+
+test("a window under 2000 wide with the interface drawn twice is tried at half its width", async () => {
+  const { readWidths } = await import("./vitals-missing.mjs");
+  assert.ok(readWidths(1568).includes(784));
+  assert.ok(readWidths(1920).includes(960));
 });
