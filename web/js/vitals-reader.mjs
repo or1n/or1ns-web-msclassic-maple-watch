@@ -10,6 +10,7 @@ import { createTracker, short, duration } from "/formulas/exp.mjs";
 import { createCapture, ticker } from "/maple-watch/js/capture.mjs";
 import { onFps } from "/maple-watch/js/parse-rate-store.mjs";
 import { periodMs } from "/formulas/parse-rate.mjs";
+import { acceptBar, acceptExp } from "./vitals-accept.mjs";
 import { readRecord } from "/maple-watch/js/last-read.mjs";
 
 
@@ -72,11 +73,13 @@ function gaveUp() {
 }
 function apply(v) {
   const now = Date.now(); S.lastSeen = now;
-  queueMicrotask(() => H.onTick({ hp: v.hp || S.hp, mp: v.mp || S.mp, exp: v.exp || S.exp }, now));   // every read (about 100 ms): the alerts and the session counters
-  if (v.hp && v.hp.max > 0 && v.hp.cur <= v.hp.max) S.hp = v.hp;
-  if (v.mp && v.mp.max > 0 && v.mp.cur <= v.mp.max) S.mp = v.mp;
-  if (v.exp) { S.exp = v.exp; tracker.push({ t: now, exp: v.exp.cur, pct: v.exp.pct }); }
+  const hp = acceptBar(pending, "hp", v.hp, S.hp), mp = acceptBar(pending, "mp", v.mp, S.mp);
+  if (hp) S.hp = hp;
+  if (mp) S.mp = mp;
+  if (v.exp && acceptExp(tracker.push({ t: now, exp: v.exp.cur, pct: v.exp.pct }))) S.exp = v.exp;
+  queueMicrotask(() => H.onTick({ hp: S.hp, mp: S.mp, exp: S.exp }, now));   // every read (about 100 ms): the alerts and the session counters
 }
+const pending = {};
 /** How much of the window, from the bottom, is taken: the usual status bar part, or more when a chosen area reaches higher. */
 function grabFraction() { const ys = [S.areas.vitals, S.areas.exp].filter(Boolean).map((a) => a.y); return ys.length ? Math.min(1, Math.max(0.4, 1 - Math.min(...ys))) : 0.4; }
 /** An area (fractions of the window) in pixels of the grabbed picture. */
@@ -149,6 +152,13 @@ export const lastRead = (now = Date.now()) => {
     return readRecord({ kind: k, rect: box && g ? { x: box.x, y: box.y + S.boxY0, w: box.w, h: box.h } : null, frame, value: value ? { ...value } : null, confidence: b && typeof b.score === "number" ? b.score : null, at: value ? at : 0 }, now); };
   return { hp: one("hp", S.hp), mp: one("mp", S.mp), exp: one("exp", S.exp), level: readRecord({ kind: "level" }, now) };
 };
+/** Where the classic bar's EXP number starts, as fractions of the window, with one game px (of the window height) and the px to the percentage; null when not found. */
+export function expAnchor() {
+  const g = lastGrab, b = S.boxes?.exp, f = fonts?.fonts?.["statusbar-gauge"];
+  if (!g || !b?.box || b.font !== "statusbar-gauge" || !S.exp || !f) return null;
+  const H = g.y0 + g.h, split = [...String(S.exp.cur)].reduce((n, ch) => n + (f.glyphs.find((q) => q.ch === ch)?.w ?? 6), 0);
+  return { x: b.box.x / g.w, y: (b.box.y + S.boxY0) / H, unit: 1 / H, split };
+}
 export const readCost = () => ({ readMs: typeof S.readMs === "number" && S.sharing ? S.readMs : null });
 /** The rough areas the user pinned in Setup (fractions of the window, or null = automatic). The reader finds the exact part inside them. */
 export function setAreas(a) {
@@ -195,29 +205,6 @@ function preview() {
     cx.lineWidth = 1; for (const [k, col] of [["hp", "#e5484d"], ["mp", "#3b82f6"], ["exp", "#e8b930"]]) { const b = S.boxes?.[k]?.box; if (b) { cx.strokeStyle = col; cx.strokeRect(b.x - 1.5, b.y - 1.5, b.w + 3, b.h + 3); } } };
   return html`<div class="prev"><canvas aria-label="The part of the screen being read" ${ref(paint)}></canvas><p class="note">Coloured boxes show where HP, MP and EXP were found.</p></div>`;
 }
-// ---- choosing where HP, MP and EXP are read (drag a box on the picture of the whole window)
-let areaCv = null, dragA = null;
-const rectOf = (a, w, h) => ({ x: a.x * w, y: a.y * h, w: a.w * w, h: a.h * h });
-function paintAreas(cv) {
-  areaCv = cv; if (!cv) return; const full = cap.full(); if (!full) return;
-  cv.width = full.width; cv.height = full.height; const cx = cv.getContext("2d"); cx.drawImage(full, 0, 0);
-  cx.lineWidth = Math.max(2, Math.round(full.width / 400));
-  for (const [k, col] of [["vitals", "#f0952e"], ["exp", "#e8b930"]]) { const a = dragA && S.pick === k ? dragA : S.areas[k]; if (!a) continue; const r = rectOf(a, full.width, full.height); cx.strokeStyle = col; cx.setLineDash(dragA && S.pick === k ? [8, 6] : []); cx.strokeRect(r.x, r.y, r.w, r.h); cx.fillStyle = col; cx.font = Math.round(full.width / 70) + "px sans-serif"; cx.fillText(k === "vitals" ? "HP and MP" : "EXP", r.x + 4, r.y - 4); }
-}
-const at = (e) => { const r = /** @type {HTMLElement} */ (e.currentTarget).getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) }; };
-function pickArea(k) { S.pick = k; dragA = null; render(); }
-function clearAreas() { S.areas = { vitals: null, exp: null }; S.pick = null; saveAreas(); findAgain(); }
-function areasCard() {
-  const down = (e) => { if (!S.pick) return; const p = at(e); dragA = { x: p.x, y: p.y, w: 0, h: 0, ox: p.x, oy: p.y }; /** @type {any} */ (e.currentTarget).setPointerCapture(e.pointerId); };
-  const move = (e) => { if (!dragA) return; const p = at(e); dragA = { ...dragA, x: Math.min(p.x, dragA.ox), y: Math.min(p.y, dragA.oy), w: Math.abs(p.x - dragA.ox), h: Math.abs(p.y - dragA.oy) }; paintAreas(areaCv); };
-  const up = () => { if (!dragA) return; const a = dragA; dragA = null; if (a.w > 0.01 && a.h > 0.01 && S.pick) { S.areas[S.pick] = { x: a.x, y: a.y, w: a.w, h: a.h }; saveAreas(); S.pick = null; findAgain(); } else render(); };
-  return html`<section class="tile-surface" data-bento-def="1" aria-label="Where HP, MP and EXP are read"><div class="row"><h2>Where to read</h2><div class="row">
-      <button @click=${() => pickArea("vitals")} ?aria-pressed=${S.pick === "vitals"}>${S.areas.vitals ? "Move" : "Set"} the HP and MP area</button>
-      <button @click=${() => pickArea("exp")} ?aria-pressed=${S.pick === "exp"}>${S.areas.exp ? "Move" : "Set"} the EXP area</button>
-      <button @click=${clearAreas} ?disabled=${!S.areas.vitals && !S.areas.exp}>Back to automatic</button></div></div>
-    <p class="note">${S.pick ? "Drag a box around the " + (S.pick === "vitals" ? "HP and MP numbers" : "EXP number and percentage") + " on the picture." : "The whole window, once a second at full size. Orange is where HP and MP are read, yellow where EXP is read; nothing set means the status bar is found by itself."}</p>
-    <canvas class="areas" aria-label="Whole game window: drag to choose an area" ${ref(paintAreas)} @pointerdown=${down} @pointermove=${move} @pointerup=${up}></canvas></section>`;
-}
 function view() {
   const st = S.stats, live = cap.active;
   const top = html`<section class="tile-surface" data-bento-def="1"><div class="row"><div><span class="dot ${S.boxes ? "on" : live ? "warn" : ""}"></span><span role="status">${S.status}</span>
@@ -244,7 +231,7 @@ function view() {
       <div><dt>Level-ups</dt><dd>${st?.levelUps ?? 0}</dd></div>
       <div><dt>Lost (deaths)</dt><dd>${num(st?.lost)}</dd></div>
     </dl>${spark()}</section>
-  ${live ? html`<section class="tile-surface" data-bento-def="1"><h2>What is being read</h2>${preview()}</section>${areasCard()}` : nothing}`;
+  ${live ? html`<section class="tile-surface" data-bento-def="1"><h2>What is being read</h2>${preview()}</section>` : nothing}`;
 }
 let app = null;
 /** What the host page gives this reader: its share request, the saved options and who wants to know the latest numbers. */

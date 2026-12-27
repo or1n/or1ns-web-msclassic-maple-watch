@@ -198,9 +198,10 @@ function lvlPart(b, i) {
 }
 $("slots").addEventListener("click", (e) => {
   const b = /** @type {any} */ (e.target).closest?.("[data-setsk]"); if (!b) return;
+  if (location.hash !== "#setup") location.hash = "setup";   // the preset card is only shown on Setup
   openSection($("cPreset")); openSection($("pskWrap"));
   const card = [...document.querySelectorAll("#pskills .skill-card")].find((c) => /** @type {any} */ (c).dataset.skill === b.dataset.setsk);
-  if (card) { card.scrollIntoView({ behavior: "smooth", block: "center" }); card.classList.add("is-flash"); card.querySelector("input")?.focus(); setTimeout(() => card.classList.remove("is-flash"), 2000); }
+  if (card) setTimeout(() => { card.scrollIntoView({ behavior: "smooth", block: "center" }); card.classList.add("is-flash"); card.querySelector("input")?.focus(); setTimeout(() => card.classList.remove("is-flash"), 2000); }, 200);
 });
 export function drawBuffs() {
   pushState();
@@ -282,7 +283,7 @@ $("pjob").addEventListener("change", (e) => { preset().job = /** @type {any} */ 
 const ALL_JOBS = await fetch("/api/job-names").then((r) => r.json()).then((j) => j.jobs).catch(() => []);   // the hub's list (parked 3rd jobs left out)
 fresh(html`<option value="">Pick the job…</option>${ALL_JOBS.map((j) => html`<option>${j}</option>`)}`, $("pjob"));
 // The character's skills: the same table as the Sin Builder (shared/js/skill-build.mjs, hub /api/skill-build).
-export let SKB = null, skbBound = null;
+export var SKB, skbBound;   // var: drawBuffs runs from the circular imports before this line, so let would throw
 export async function drawSkills() {
   const p = preset(), host = $("pskills");
   if (!p.job) { SKB = null; fresh(html`<p class="note">Pick the job and level to set the skills; then only its buffs are offered, with their length at your level.</p>`, host); $("pskNote").textContent = ""; drawCands(); return; }

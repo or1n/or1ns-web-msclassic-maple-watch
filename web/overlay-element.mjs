@@ -12,6 +12,7 @@ import { drawIcon, drawKeycap } from "./overlay-render.mjs";
 import { drawBar, fontFamily } from "./overlay-bar.mjs";
 import { drawVitalsPanel } from "./overlay-panel.mjs";
 import { drawSprite } from "./overlay-pixel.mjs";
+import { drawCover, clockText } from "./overlay-static.mjs";
 
 export const INFO_LABEL = { perhour: "EXP / hour", gained: "Gained", levelups: "Level-ups", ttl: "Time to level", left: "Left in level", session: "Session time", map: "Map" };
 const FONT_CSS = { system: "Segoe UI", sans: "Arial", serif: "Georgia", mono: "Consolas", maple: "MapleStory", pixel: "Press Start 2P", impact: "Impact", rounded: "Trebuchet MS" };
@@ -47,6 +48,7 @@ function drawBars(ctx, box, stats, bp, values, unit) {
 function paintParts(ctx, el, L, H, values) {
   const P = L.parts, p = el.parts ?? {}, unit = H / 1080;
   if (el.kind === "panel") { drawVitalsPanel(ctx, el, L, H, values); return; }
+  if (el.kind === "clock") { if (P.text) drawText(ctx, p.text ?? {}, P.text, clockText(el.clock, values), unit); return; }
   if (P.icon) drawIconPart(ctx, p.icon ?? {}, P.icon, values);
   if (P.bar) drawBars(ctx, P.bar, [p.bar?.stat ?? "hp"], p.bar, values, unit);
   if (P.key) drawKey(ctx, p.key ?? {}, P.key, values);
@@ -90,6 +92,7 @@ export function renderDocument(ctx, W, H, doc, values = {}, opts = {}) {
   const lay = layoutDocument({ ...doc, elements: els }, { W, H, buffCount: opts.buffCount ?? values.buffs?.length ?? 3 }), out = {};
   for (const el of els) {
     const entry = lay[el.id]; if (!entry) continue;
+    if (el.kind === "cover") { const box = drawCover(ctx, W, H, el, opts); out[el.id] = { box, parts: {}, anim: { done: false } }; continue; }
     const t0 = opts.t0?.[el.id] ?? 0, age = (opts.t ?? 0) - t0, fin = opts.finishAt?.[el.id], finishAt = fin == null ? null : fin - t0;
     out[el.id] = { ...entry, anim: drawElement(ctx, el, entry, W, H, opts.valuesFor?.(el, values) ?? values, age, finishAt, opts) };
   }

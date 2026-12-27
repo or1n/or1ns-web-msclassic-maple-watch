@@ -9,7 +9,7 @@ import { drawProgress } from "/shared/js/lazy-section.mjs";
 import { pagePrefetch } from "/shared/js/prefetch-queue.mjs";
 import { errorBanner } from "/shared/js/data-states.mjs";
 import { shareBus } from "/maple-watch/js/watch-bus.mjs";
-import { mountVitals, resetSession, attachShare, detachShare, fullFrame, rawFrame, readCost, expStats, setAreas as setVitalsAreas, lastRead as readRecords } from "/maple-watch/js/vitals-reader.mjs";
+import { mountVitals, resetSession, attachShare, detachShare, fullFrame, rawFrame, readCost, expStats, setAreas as setVitalsAreas, lastRead as readRecords, expAnchor } from "/maple-watch/js/vitals-reader.mjs";
 import { reading as readingGate } from "/maple-watch/js/reading-gate.mjs";
 import { buffReads } from "/maple-watch/js/br-match2.mjs";
 import { pos as posNow } from "/maple-watch/js/br-match.mjs";   // never above buff-reader: the reader modules import each other
@@ -26,6 +26,7 @@ import { normalize, normalizeRule, keyFor, fromOldVitals, AREAS } from "/formula
 import { evaluate, freshState } from "/formulas/watch-rules.mjs";
 import { initTabs } from "/maple-watch/js/watch-tabs.mjs";
 import { settleLayout } from "/shared/js/layout-settle.mjs";
+import { covered } from "/maple-watch/js/vitals-accept.mjs";
 import { createHpMp } from "/maple-watch/js/overlay-hpmp.mjs";
 import { mountSessions } from "/maple-watch/js/sessions-panel.mjs";
 import { mountHotkeys, hotkeyKeys } from "/maple-watch/js/hotkeys-panel.mjs";
@@ -55,7 +56,7 @@ mountVitals($("vitalsHost"), {
   onTick: (r, now) => { lastReading = r; hpmp.onReading(r, now); sessions.onReading(r); },   // every read, about 100 ms
   onReading: (r, now) => {
     const { alerts, presses, cleared } = evaluate(settings.rules, r, rulesState, now);
-    for (const a of alerts) { const text = `${a.area.toUpperCase()} below ${a.below}${a.mode === "pct" ? " %" : ""}`; note(text); postAlert({ text, buff: "rule:" + a.id }); }
+    for (const a of alerts) { if (covered(a, hpmp.config())) continue; const text = `${a.area.toUpperCase()} below ${a.below}${a.mode === "pct" ? " %" : ""}`; note(text); postAlert({ text, buff: "rule:" + a.id }); }
     for (const c of cleared) postAlert({ clear: true, buff: "rule:" + c.id });
     // Key presses are decided here; MWatch sends them only if its own key switch is on, the game is in front and its rate limit allows.
     for (const p of presses) {
@@ -163,7 +164,7 @@ const overlayDeps = {
   reader: { get: () => ({ ...settings.vitals }), set: (v) => { settings = normalize({ ...settings, vitals: v }); save(); } },
   rules: { get: () => structuredClone(settings.rules), set: (r) => { settings = normalize({ ...settings, rules: r }); save(); renderRules(); } },
   shortcuts: { get: () => ({ ...hotkeyKeys() }), set: (k) => shortcutsCard.restore(k) }, redrawBuffs: drawBuffs,
-  profile: PROFILE_ID, sessions, hpmp, monitor, brCore, setBuffAlerts, readCost, lastRead: readRecords, buffReads, expStats,
+  profile: PROFILE_ID, sessions, hpmp, monitor, brCore, setBuffAlerts, readCost, lastRead: readRecords, buffReads, expStats, expAnchor,
   reading: () => lastReading,
   liveBuffs: () => (fullFrame() ? brCore.preset().buffs.flatMap((buff, i) => (statusOf[i]?.cls === "on" ? [{ buff, left: leftOf(i) ?? NaN, duration: realDur(buff), slot: posNow[i]?.x ?? 0 }] : [])).sort((a, b) => a.slot - b.slot) : null),
   grab: () => { const c = fullFrame(); return c ? { source: c, hi: rawFrame()?.source, w: c.width, h: c.height } : null; },

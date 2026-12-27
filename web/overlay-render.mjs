@@ -10,6 +10,7 @@ import { layoutAura, aura2FromDesign, adaptStored } from "./js/aura-layout.mjs";
 import { drawBar } from "./overlay-bar.mjs";
 import { drawVitalsBar } from "./overlay-vitals-look.mjs";
 import { drawSprite } from "./overlay-pixel.mjs";
+import { shapePicture } from "../../../../shared/js/pixel-shape.mjs";
 export { layoutAura, aura2FromDesign, adaptStored };
 
 export const DEFAULT = {
@@ -208,11 +209,21 @@ const capScale = (px, h) => px / h;
 function capImage(name) {
   const colour = BLUE_KEYS.test(name) ? "blue" : "red", url = `/data/sprites/keycaps/x1/${colour}/${name}.png`;
   let im = CAP_IMG.get(url); if (!im) { im = new Image(); im.src = url; CAP_IMG.set(url, im); }
-  return im.complete && im.naturalWidth ? im : null;
+  return im.complete && im.naturalWidth ? shaped(im) : null;
+}
+// the key pictures are opaque tiles (the key on the keyboard window's grey); the plate is cut away so effects follow the key's own shape
+const SHAPED = new WeakMap(), PLATES = [[88, 94, 109], [38, 42, 52]];
+function shaped(im) {
+  let c = SHAPED.get(im); if (c) return c;
+  if (typeof document === "undefined") return im;
+  c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;
+  const x = c.getContext("2d"); x.drawImage(im, 0, 0);
+  try { const d = x.getImageData(0, 0, c.width, c.height); d.data.set(shapePicture(d.data, c.width, c.height, { plates: PLATES })); x.putImageData(d, 0, 0); } catch { return im; }
+  SHAPED.set(im, c); return c;
 }
 export function drawKeycap(ctx, p, x, y) {
   const name = capName(p.text), cap = KEYCAPS?.[name], im = cap && capImage(name);
-  if (im) { const s = capScale(p.px, im.naturalHeight); drawSprite(ctx, im, x, y - im.naturalHeight * s / 2, im.naturalWidth * s, im.naturalHeight * s); return; }
+  if (im) { const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, s = capScale(p.px, h); drawSprite(ctx, im, x, y - h * s / 2, w * s, h * s); return; }
   drawKeycapFallback(ctx, p, x, y);
 }
 function drawKeycapFallback(ctx, p, x, y) {

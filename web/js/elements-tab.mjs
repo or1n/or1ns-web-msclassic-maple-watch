@@ -20,6 +20,8 @@ import { partItems, movePart, isPartItem } from "/maple-watch/js/element-drag.mj
 import { fxBasic, fxAdvanced } from "/maple-watch/js/element-fx.mjs";
 import { shareCard } from "/maple-watch/js/share-cta.mjs";
 import { showCard, buffsToggle } from "/maple-watch/js/panel-props.mjs";
+import { clockBasic, coverBasic, coverAdvanced } from "/maple-watch/js/element-static.mjs";
+import { coverRects, boundsOf, SAMPLE_AT } from "/maple-watch/overlay-static.mjs";
 import { styleCard, textCard, barsCard, buffsCard } from "/maple-watch/js/vitals-look-editor.mjs";
 
 /** @param {{ store: any, ui: any, deps: any, wide: () => boolean, pictureMs: () => number, values: (pick?: number) => any, grab: () => any, toast: Function, sections: any, redraw: () => void, buffs: () => { id: number, name: string }[], profiles?: any, keeper: { node: (id: string) => HTMLElement | null } }} c @param {"alert" | "panel"} kind */
@@ -30,8 +32,9 @@ export function createElementsTab(c, kind) {
   let parts0 = /** @type {any} */ (null);
   let editor = /** @type {any} */ (null), origin = /** @type {any} */ (null), scales = /** @type {any} */ (null);
   const aspect = () => { const g = c.grab(); return g?.w ? g.w / g.h : 16 / 9; };
-  const mine = () => store.doc.elements.filter((e) => e.kind === kind);
-  const cur = () => { const e = store.element(ui.sel || ""); return e && e.kind === kind ? e : null; };
+  const ofTab = (e) => (e.kind === "panel") === (kind === "panel");   // clock and cover live on the Alerts tab
+  const mine = () => store.doc.elements.filter(ofTab);
+  const cur = () => { const e = store.element(ui.sel || ""); return e && ofTab(e) ? e : null; };
   const single = kind === "panel";   // ONE Vitals panel: no list, no copy, no delete
   const ctxFor = (W, H) => ({ W, H, buffCount: c.values().buffs.length });
   const docOf = () => ({ ...store.doc, elements: mine().filter((e) => e.on) });
@@ -67,8 +70,8 @@ export function createElementsTab(c, kind) {
        loupe: true, menu: (id) => { const e = store.element(id); if (!e || single) return []; return [{ label: "Duplicate", run: () => onApply({ type: "duplicate" }) }, { label: e.on ? "Hide" : "Show", run: () => store.mutate("Show " + noun, (d) => { d.elements.find((x) => x.id === id).on = !e.on; }) }, { label: "Bring forward", run: () => store.mutate("Reorder", (d) => { moveElement(d, id, 1); }) }, { label: "Delete", run: () => remove(e) }]; }, pictureMs: () => c.pictureMs(),
       anchor: (id) => anchorOfItem(store.doc, id),
       picture: (ctx, w, h) => { const g = (() => { try { return c.grab(); } catch { return null; } })(); if (g?.source) { try { const pic = g.hi ?? g.source; ctx.imageSmoothingEnabled = w * ctx.getTransform().a < (pic.displayWidth ?? pic.videoWidth ?? pic.width); ctx.imageSmoothingQuality = "high"; ctx.drawImage(pic, 0, 0, w, h); return; } catch { /* not drawable yet */ } } drawSample(ctx, w, h); },
-      paint: (ctx, w, h, t) => { const d = docOf(); renderDocument(ctx, w, h, d, c.values(), { t: play || single ? t * 1000 : 1e7, ...effects(t * 1000), buffCount: c.values().buffs.length, visible: new Set(d.elements.map((e) => e.id)), valuesFor }); },
-      items: (w, h) => { const d = docOf(), lay = layoutDocument(d, ctxFor(w, h)), items = itemBoxes(d, lay, kind); const o = {}; for (const [id, box] of Object.entries(items)) { const el = store.element(id); const g = id.startsWith("g:") ? store.doc.groups.find((x) => x.id === id.slice(2)) : null; o[id] = { box, label: el?.name || (g ? `${g.name} (merged)` : id), tone: kind === "alert" ? "accent" : "info" }; } const e = cur(); if (kind === "alert" && e?.on) for (const [id, it] of Object.entries(partItems(store.doc, e, lay))) o[id] = { box: it.box, label: it.label, tone: "info" }; return o; },
+      paint: (ctx, w, h, t) => { const d = docOf(); renderDocument(ctx, w, h, d, c.values(), { t: play || single ? t * 1000 : 1e7, ...effects(t * 1000), buffCount: c.values().buffs.length, visible: new Set(d.elements.map((e) => e.id)), valuesFor, sample: true }); },
+      items: (w, h) => { const d = docOf(), lay = layoutDocument(d, ctxFor(w, h)), items = itemBoxes(d, lay, kind); const o = {}; for (const [id, raw] of Object.entries(items)) { const el = store.element(id); const b = el?.kind === "cover" ? boundsOf(coverRects(el.cover, w, h, el.cover.at ?? SAMPLE_AT)) : null, box = b ? { x: b[0], y: b[1], w: b[2], h: b[3] } : raw; const g = id.startsWith("g:") ? store.doc.groups.find((x) => x.id === id.slice(2)) : null; o[id] = { box, label: el?.name || (g ? `${g.name} (merged)` : id), tone: kind === "alert" ? "accent" : "info", ...(b ? { locked: true } : {}) }; } const e = cur(); if (kind === "alert" && e?.on) for (const [id, it] of Object.entries(e.kind === "alert" ? partItems(store.doc, e, lay) : {})) o[id] = { box: it.box, label: it.label, tone: "info" }; return o; },
     });
     const e = cur(); if (e) editor.select([itemOf(store.doc, e)]);
   }
@@ -85,8 +88,8 @@ export function createElementsTab(c, kind) {
         { text: "Delete", danger: true, run: () => remove(e) }] })}</li>`;
     const menu = Object.entries(TEMPLATES).filter(([, t]) => t.tab === "alerts");
     return html`<section class="ui-stack" aria-label=${noun + " list"}>
-      <div class="row ui-listhead"><h2>Alerts</h2>
-        <select class="select btn btn--primary btn--sm" aria-label=${"Add " + noun.toLowerCase()} @change=${(ev) => { const k = ev.target.value; ev.target.value = ""; if (!k) return; let n = null; store.mutate("Add " + noun, (d) => { n = addFromTemplate(d, k); }); if (n) selectEl(n.id); else c.toast("The list is full (64 elements)", { tone: "warn" }); }}>
+      <div class="row ui-listhead"><h2>Alerts and elements</h2>
+        <select class="select btn btn--primary btn--sm" aria-label=${"Add " + noun.toLowerCase()} @change=${(ev) => { const k = ev.target.value; ev.target.value = ""; if (!k) return; if (k === "exp-cover" && mine().some((e) => e.kind === "cover")) { c.toast("There is already an EXP cover", { tone: "warn" }); return; } let n = null; store.mutate("Add " + noun, (d) => { n = addFromTemplate(d, k); }); if (n) selectEl(n.id); else c.toast("The list is full (64 elements)", { tone: "warn" }); }}>
           <option value="">+ Add ${noun.toLowerCase()}</option>${menu.map(([k, t]) => html`<option value=${k} title=${t.hint}>${t.label}</option>`)}</select>
         ${groups.map((g) => html`<div class="ui-seg" role="group" aria-label=${g.name + " group"}>${[["individual", "Individual"], ["merged", "Merged"]].map(([m, n]) => html`<button type="button" class="btn btn--sm" aria-pressed=${String(g.mode === m)} title=${m === "merged" ? "One place for the whole group, drawn as one block" : "Each element has its own place"} @click=${() => store.mutate("Group mode", (d) => { setGroupMode(d, g.id, m); })}>${n}</button>`)}</div>`)}
         <button class="btn btn--sm" type="button" ?disabled=${!store.history.canUndo} @click=${() => store.undo()}>Undo</button><button class="btn btn--sm" type="button" ?disabled=${!store.history.canRedo} @click=${() => store.redo()}>Redo</button></div>
@@ -97,6 +100,10 @@ export function createElementsTab(c, kind) {
   function propsParts() {
     const e = cur(); if (!e) return { a: html`<div class="ui-step"><b>2</b><span>${mine().length ? "Select an alert in the list under the preview to edit it" : "Add an alert in the list under the preview, then set it up here"}.</span></div>`, b: nothing, fx: nothing };
     const k = elementKit(store, e.id), card = cardsFor(), merged = store.doc.groups.find((g) => g.id === e.group)?.mode === "merged";
+    if (e.kind === "clock") return { a: html`<div class="ui-stack">${k.txt("Name", "name", 40)}${card("clock", "Time", clockBasic(k))}</div>`,
+      b: html`<div class="ui-stack">${card("show", "Look", html`<p class="note">Font, colour and edge are under Advanced.</p>`, partsAdvanced(k))}${card("place", "Place", placeBasic(k, { merged }))}</div>`,
+      fx: card("fx", "Effects", fxBasic(k), fxAdvanced(k), "Glow, outline and animation.") };
+    if (e.kind === "cover") return { a: html`<div class="ui-stack">${k.txt("Name", "name", 40)}${card("cover", "Hide the EXP", coverBasic(k, c.toast), coverAdvanced(k))}</div>`, b: nothing, fx: nothing };
     return {
       a: html`<div class="ui-stack">${k.txt("Name", "name", 40)}
         ${gaugeCard({ el: e, hpmp: c.deps.hpmp, card, redraw: () => { c.redraw(); editor?.refresh(); } })}

@@ -79,7 +79,7 @@ export function mergePanels(doc) {
 const ROW_TOKENS = { perhour: "{perhour}", ttl: "{eta}", map: "{map}" };
 export function toV3(raw) {
   const d = normalizeV4(raw), grp = Object.fromEntries(d.groups.map((g) => [g.id, g])), auras = [];
-  for (const e of d.elements) {
+  for (const e of d.elements.filter((x) => x.kind === "alert" || x.kind === "panel")) {
     const g = grp[e.group] ?? d.groups[0], p = e.parts, display = [], at = (x) => atToOffset(x.at, x.ox, x.oy);
     const place = g.mode === "merged" ? g.place : e.place;
     let kind = e.kind === "alert" ? e.trigger.source : e.content === "buffs" ? "buff-row" : e.info.rows.length === 1 && e.info.rows[0] === "map" && !p.bar ? "map" : e.info.rows.length === 1 && e.info.rows[0] === "session" && !p.bar ? "session" : "readout";

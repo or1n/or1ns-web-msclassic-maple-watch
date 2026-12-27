@@ -35,15 +35,17 @@ function learn(tp, x, y) {
 }
 function bandAt(tp, x, y, st = 1) {
   prepBand(tp);
-  const w = tp.w, e = tp.e, z = tp.zb; let dot = 0, cnt = 0;
-  for (let j = e; j < e + tp.bh; j += st) { const r = ((y + j) * NW + x) * 3, t = j * w; for (let i = e; i < w - e; i += st) { const p = r + i * 3, q = (t + i) * 3; dot += NG[p] * z[q] + NG[p + 1] * z[q + 1] + NG[p + 2] * z[q + 2]; cnt++; } }
+  const w = tp.w, e = tp.e, z = tp.zb, S = [0, 0, 0], Z = [0, 0, 0]; let dot = 0, cnt = 0;
+  for (let j = e; j < e + tp.bh; j += st) { const r = ((y + j) * NW + x) * 3, t = j * w; for (let i = e; i < w - e; i += st) { const p = r + i * 3, q = (t + i) * 3; for (let c = 0; c < 3; c++) { const a = NG[p + c], b = z[q + c]; dot += a * b; S[c] += a; Z[c] += b; } cnt++; } }
+  for (let c = 0; c < 3; c++) dot -= S[c] * Z[c] / cnt;   // only every st-th pixel is read, so the sampled means no longer cancel by themselves
   const v = patchVar(x + e, y + e, tp.s, tp.bh); if (!(v > 0)) return 0;
   return dot * (tp.s * tp.bh / cnt) / Math.sqrt(v);
 }
 export function nccAt(tp, x, y, st = 1) {
   prepTpl(tp);
-  const w = tp.w, e = tp.e, z = tp.z; let dot = 0, cnt = 0;
-  for (let j = e; j < w - e; j += st) { const r = ((y + j) * NW + x) * 3, t = j * w; for (let i = e; i < w - e; i += st) { const p = r + i * 3, q = (t + i) * 3; dot += NG[p] * z[q] + NG[p + 1] * z[q + 1] + NG[p + 2] * z[q + 2]; cnt++; } }
+  const w = tp.w, e = tp.e, z = tp.z, S = [0, 0, 0], Z = [0, 0, 0]; let dot = 0, cnt = 0;
+  for (let j = e; j < w - e; j += st) { const r = ((y + j) * NW + x) * 3, t = j * w; for (let i = e; i < w - e; i += st) { const p = r + i * 3, q = (t + i) * 3; for (let c = 0; c < 3; c++) { const a = NG[p + c], b = z[q + c]; dot += a * b; S[c] += a; Z[c] += b; } cnt++; } }
+  for (let c = 0; c < 3; c++) dot -= S[c] * Z[c] / cnt;   // only every st-th pixel is read, so the sampled means no longer cancel by themselves
   const v = patchVar(x + e, y + e, tp.s); if (!(v > 0)) return 0;
   return dot * (tp.s * tp.s / cnt) / Math.sqrt(v);   // a coarse look (st > 1) reads every st-th pixel: scaled up to the full count
 }
@@ -77,7 +79,8 @@ export function searchTpl(tpls, near = null, lastK = 0) {
   }
   // coarse: the band (no numbers on it, from several moments, as the icon greys out) and the middle frame (numbers and all),
   // each keeping its own 4 best spots, then exactly around each spot
-  const st = Math.max(2, Math.round(w / 8)), sub = w >= 24 ? 2 : 1, tops = [[], []], bands = bandProbes(tpls, lastK);
+  const st = 2, sub = w >= 24 ? 2 : 1,   // a coarser stride can step over the icon when its row shifts
+     tops = [[], []], bands = bandProbes(tpls, lastK);
   for (let y = 0; y <= NH - w; y += st) for (let x = 0; x <= NW - w; x += st) { let b = -1; for (const tp of bands) b = Math.max(b, bandAt(tp, x, y, sub)); tops[0].push({ sc: b, x, y }); tops[1].push({ sc: nccAt(tpls[mid], x, y, sub), x, y }); }
   const seen = [], h = Math.ceil(st / 2); let best = { s: -1, x: 0, y: 0, k: 0 };
   for (const t of tops) { t.sort((a, b) => b.sc - a.sc); for (const c of t.slice(0, 4)) {

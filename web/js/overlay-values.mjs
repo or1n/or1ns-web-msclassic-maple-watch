@@ -38,6 +38,7 @@ export function createValues(deps) {
     const iconImg = img(srcOf(b));
     const lv = levelInfo(run ? deps.expStats?.() : null, r.exp ? Number(r.exp.pct) : NaN);
     return {
+      sessionMs: (ss.secs || 0) * 1000,
       buff: b?.name || "Buff", key: !b?.hotkey ? "?" : b.hotkey === " " ? "Space" : b.hotkey, iconImg, hpPct: hc / hm, mpPct: mc / mm, expPct: ep / 100,
       hpText: `${hc} / ${hm}`, mpText: `${mc} / ${mm}`, expText: Number.isFinite(ec) ? String(ec) : `${ep.toFixed(2)}%`, perhour: run ? fmt(ss.perHour || 0) : "1.2m", eta: lv.eta, map: deps.mapRead().name || "Hidden Street",
       buffs: (deps.liveBuffs?.() ?? (bs.length ? bs : [{}, {}, {}]).map((x, i) => ({ buff: x, left: 30 + i * 17, duration: 100 }))).slice(0, 6).map((x) => ({ img: img(srcOf(x.buff)), left: x.left, duration: x.duration, item: isItemBuff(x.buff) })),

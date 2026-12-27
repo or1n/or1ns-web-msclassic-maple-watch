@@ -14,6 +14,7 @@ import { createSetupTab } from "/maple-watch/js/watch-setup.mjs";
 import { loadInto } from "/shared/js/lazy-section.mjs";
 import { mergePanels } from "/formulas/overlay-v4-migrate.mjs";
 import { addFromTemplate } from "/maple-watch/js/element-presets.mjs";
+import { oldAreas } from "./vitals-accept.mjs";
 import { createProfileCards } from "/maple-watch/js/profile-cards.mjs";
 
 export const OVERLAY_TABS = ["setup", "alerts", "vitals"];
@@ -22,6 +23,7 @@ const r1 = (v) => Math.round(v * 10) / 10;
 export function mountOverlayTab(root, deps) {
   const { profile, sessions, hpmp, monitor, brCore } = deps;
   const ui = { sel: /** @type {string | null} */ (null), hide: new Set(), status: { state: "saving", text: "Loading…" } }, barHost = deps.barHost, barSlot = document.createElement("div"), capHost = document.createElement("div");
+  const storedAreas = localStorage.getItem("msclassic.vitals.areas.v1");   // read before the first sync overwrites it
   let tab = "setup", adopted = false, q = 0, pmode = localStorage.getItem("mw.preview") || "auto";
   const pr = () => { const m = monitor.status(); return previewFps({ mode: pmode, pressure: m.pressure, shed: String(m.reason || "").startsWith("lower") ? 1 : 0, readMs: deps.readCost().readMs, readFps: m.readFps, hidden: document.hidden }); };
   const cap = createCaptureLine({ mon: monitor, frames: () => brCore.frameCount }), values = createValues({ reading: deps.reading, sessions, mapRead: deps.mapRead, expStats: deps.expStats });
@@ -60,7 +62,8 @@ export function mountOverlayTab(root, deps) {
     const b = d.watch.areas.buff, whole = b.mode === "auto" && b.w >= 100 && b.h >= 100;
     const panels = d.elements.filter((e) => e.kind === "panel").length;
     if (panels > 1) { store.mutate("Merge panels", (x) => { Object.assign(x, mergePanels(x)); }); toast("Your separate panels are now one Vitals panel. Undo brings them back.", { tone: "info", action: { label: "Undo", run: () => store.undo() } }); }
-    if (need.length || whole) { store.mutate("Import settings", (x) => { for (const k of need) { const e = addFromTemplate(x, k === "hp" ? "hp-low" : "mp-low"); if (e) e.trigger.pct = hpmp.config()[k].below; } if (whole) Object.assign(x.watch.areas.buff, { x: r1(A.x * 100), y: r1(A.y * 100), w: r1(A.w * 100), h: r1(A.h * 100), mode: "pinned" }); }); store.history.reset(); }
+    const moved = oldAreas(storedAreas, d.watch.areas);
+    if (need.length || whole || moved.length) { store.mutate("Import settings", (x) => { for (const [k, box] of moved) Object.assign(x.watch.areas[k], box); for (const k of need) { const e = addFromTemplate(x, k === "hp" ? "hp-low" : "mp-low"); if (e) e.trigger.pct = hpmp.config()[k].below; } if (whole) Object.assign(x.watch.areas.buff, { x: r1(A.x * 100), y: r1(A.y * 100), w: r1(A.w * 100), h: r1(A.h * 100), mode: "pinned" }); }); store.history.reset(); }
     onePanel();
     ui.sel ||= store.doc.elements.find((e) => e.kind === "alert")?.id ?? null;
   }
@@ -89,7 +92,15 @@ export function mountOverlayTab(root, deps) {
   function fit() { const c = /** @type {HTMLElement | null} */ (root.querySelector(".ui-cols")); if (c) c.style.setProperty("--top", `${Math.round(c.getBoundingClientRect().top + window.scrollY)}px`); }
   window.addEventListener("resize", () => fit());
   async function sure(title, text, ok, run) { if (await ask({ title, text, ok, tone: "danger" })) run(); }
+  /** The EXP cover follows the number the reader finds: moved only when it is off by more than a game px. */
+  function followExp() {
+    const a = deps.expAnchor?.(), el = a && store.doc.elements.find((e) => e.kind === "cover"); if (!el) return;
+    const p = el.cover.at;
+    if (p && Math.abs(p.x - a.x) < a.unit && Math.abs(p.y - a.y) < a.unit && Math.abs(p.unit - a.unit) < a.unit / 100 && Math.abs(p.split - a.split) < 2) return;
+    store.mutate("Place EXP cover", (d) => { d.elements.find((e) => e.id === el.id).cover.at = a; });
+  }
   function tickBars() {
+    followExp();
     render(sessionBar({ snap: sessions.snapshot(), map: deps.mapInfo(), profile, shared: !!deps.shareState(), act: { start: () => sessions.start(), pause: () => sessions.togglePause(), reset: () => sure("Reset this session?", "Time, EXP and drops go back to zero. This cannot be undone.", "Reset", () => sessions.quickReset()), stop: () => sure("End this session?", "It is saved to History and the counters stop.", "End session", () => sessions.stop()), history: deps.openHistory } }), barSlot);
     render(captureLine(cap(), deps.readCost().readMs, null), capHost);
   }

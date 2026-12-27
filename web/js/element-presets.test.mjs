@@ -5,7 +5,7 @@ import { normalizeV4, validateV4 } from "../../formulas/overlay-v4.mjs";
 
 test("every template makes a valid element and a valid document, in the right group", () => {
   const doc = normalizeV4(null);
-  for (const [k, t] of Object.entries(TEMPLATES)) { const e = addFromTemplate(doc, k); assert.ok(e, k); assert.equal(e.group, t.tab === "alerts" ? "alerts" : "vitals"); assert.equal(e.kind, t.tab === "alerts" ? "alert" : "panel"); }
+  for (const [k, t] of Object.entries(TEMPLATES)) { const e = addFromTemplate(doc, k); assert.ok(e, k); assert.equal(e.group, t.tab === "alerts" ? "alerts" : "vitals"); assert.equal(e.kind, k === "clock" ? "clock" : k === "exp-cover" ? "cover" : t.tab === "alerts" ? "alert" : "panel"); }
   assert.deepEqual(validateV4(normalizeV4(doc)).errors, []);
 });
 test("ids stay unique; duplicate, move, remove; the 64 cap", () => {

@@ -21,7 +21,7 @@ The share stays on while you move between the page's tabs, and an app update wai
 | **UI** | The panel over the game: bars, details, backgrounds, padding, spacing and the buff row |
 | **Sessions** | Live EXP per hour, time and drops per map, with pause and quick reset |
 
-Each tab keeps its own named profiles. MWatch follows the profile the page used last. With MWatch the overlay is drawn on the game window; without it, sounds play in the browser and a small always-on-top window shows the alerts.
+The Alerts tab also adds a clock (24 or 12 hour, date or own pattern) and an EXP cover that hides the EXP on the game window with an empty status bar, one of 30 ready-made covers, a picture or text. Each tab keeps its own named profiles. MWatch follows the profile the page used last. With MWatch the overlay is drawn on the game window; without it, sounds play in the browser and a small always-on-top window shows the alerts.
 
 <details>
 <summary><b>More screenshots (3)</b></summary>

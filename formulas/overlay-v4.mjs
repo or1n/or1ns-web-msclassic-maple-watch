@@ -7,7 +7,12 @@ import { showFrom, mirrors, SHOW_KEYS, DETAIL_ROWS, BUFFS_ATTACH, PANEL_ORDER } 
 export { SHOW_KEYS, DETAIL_ROWS, BUFFS_ATTACH, PANEL_ORDER };
 export { ANCHORS };
 export const V4_MAX_ELEMENTS = 64, V4_MAX_GROUPS = 16, V4_MAX_ONLY = 2, V4_MAX_BYTES = 256 * 1024, V4_LEGACY_MAX = 8 * 1024;
-export const ELEMENT_KINDS = ["alert", "panel"];
+export const ELEMENT_KINDS = ["alert", "panel", "clock", "cover"];
+/** "current time" element: where the time comes from and how it is written. "local" = this PC (MWatch) or the browser; "session" = the session timer. */
+export const CLOCK_SOURCES = ["local", "utc", "session"], CLOCK_FORMATS = ["time", "date", "weekday", "custom"];
+/** The EXP cover: what it hides, and what it is filled with. */
+export const COVER_FILLS = ["game", "template", "image", "text"], COVER_IMAGE_MAX = 60000;
+const IMAGE_RE = /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/;
 export const CONTENTS = ["exp-bar", "hp-bar", "mp-bar", "bars", "info", "buffs"];
 export const INFO_ROWS = ["perhour", "gained", "levelups", "ttl", "left", "session", "map"];
 export const ATTACH_BUFFS = ["off", "above", "below", "alone-top"];
@@ -81,11 +86,24 @@ function normalizeOnly(c) {
   return out;
 }
 
+export function normalizeClock(c) {
+  const i = isObj(c) ? c : {};
+  return { source: pick(i.source, CLOCK_SOURCES, "local"), hour12: bool(i.hour12, false), seconds: bool(i.seconds, false), format: pick(i.format, CLOCK_FORMATS, "time"), pattern: str(i.pattern, 40, "HH:mm") };
+}
+export function normalizeCover(c) {
+  const i = isObj(c) ? c : {}, at = isObj(i.at) ? i.at : null, image = typeof i.image === "string" && i.image.length <= COVER_IMAGE_MAX && IMAGE_RE.test(i.image) ? i.image : "";
+  return {
+    bar: bool(i.bar, true), number: bool(i.number, true), percent: bool(i.percent, true), fill: pick(i.fill, COVER_FILLS, "game"), template: typeof i.template === "string" && /^[a-z0-9-]{1,24}$/.test(i.template) ? i.template : "empty", image, excludeCapture: bool(i.excludeCapture, true),
+    nx: int(i.nx, -200, 200, 0), ny: int(i.ny, -200, 200, 0),
+    at: at && Number(at.unit) > 0 ? { x: num(at.x, 0, 1, 0), y: num(at.y, 0, 1, 0), unit: num(at.unit, 0.0002, 0.05, 1 / 768), split: int(at.split, 0, 120, 20) } : null,
+  };
+}
+
 export function normalizeElement(a, index = 0) {
   const i = isObj(a) ? a : {}, kind = pick(i.kind, ELEMENT_KINDS, "alert");
   const out = {
     id: typeof i.id === "string" && ID_RE.test(i.id) ? i.id : `element-${index + 1}`, name: str(i.name, 40, "Element"), on: bool(i.on, true),
-    group: typeof i.group === "string" && ID_RE.test(i.group) ? i.group : kind === "alert" ? "alerts" : "vitals", kind,
+    group: typeof i.group === "string" && ID_RE.test(i.group) ? i.group : kind === "panel" ? "vitals" : "alerts", kind,
     place: place(i.place), scale: num(i.scale, 0.1, 10, 1), parts: normalizeParts(i.parts, kind), fx: normalizeFx(i.fx),
   };
   if (kind === "alert") {
@@ -94,7 +112,9 @@ export function normalizeElement(a, index = 0) {
     out.holdMs = int(i.holdMs, 0, 600000, 0);
     const r = isObj(i.repeat) ? i.repeat : {};
     out.repeat = { everyMs: int(r.everyMs, 0, 600000, 0), sound: bool(r.sound, false), volume: num(r.volume, 0, 100, 80) };
-  } else {
+  } else if (kind === "clock") out.clock = normalizeClock(i.clock);
+  else if (kind === "cover") out.cover = normalizeCover(i.cover);
+  else {
     // ONE configurable panel: show { hp, mp, exp, details, map, buffs }, details (rows), buffsAttach, order. content / info / attach stay as derived mirrors.
     const sf = showFrom(i), m = mirrors(sf, bool(i.info?.labels, true));
     Object.assign(out, { show: sf.show, details: sf.details, buffsAttach: sf.buffsAttach, order: sf.order, content: m.content, info: m.info, attach: m.attach });
@@ -124,7 +144,7 @@ export function normalizeV4(raw) {
   const seen = new Set(), elements = (Array.isArray(i.elements) ? i.elements : []).slice(0, V4_MAX_ELEMENTS).map((a, n) => {
     const x = normalizeElement(a, n);
     if (seen.has(x.id)) { let k = n + 1; while (seen.has(`element-${k}`)) k++; x.id = `element-${k}`; }
-    if (!gseen.has(x.group)) x.group = x.kind === "alert" ? "alerts" : "vitals";
+    if (!gseen.has(x.group)) x.group = x.kind === "panel" ? "vitals" : "alerts";
     seen.add(x.id); return x;
   });
   const out = {
@@ -143,7 +163,8 @@ export function normalizeV4(raw) {
 const KEYS = {
   doc: ["v", "rev", "updated_at", "parseFps", "screen", "watch", "groups", "elements", "design", "parts", "legacy"],
   group: ["id", "name", "mode", "place", "flow", "gap", "rows"], place: ["anchor", "dx", "dy"],
-  element: ["id", "name", "on", "group", "kind", "trigger", "only", "holdMs", "repeat", "content", "info", "attach", "show", "details", "buffsAttach", "order", "look", "place", "scale", "parts", "fx"],
+  element: ["id", "name", "on", "group", "kind", "trigger", "only", "holdMs", "repeat", "content", "info", "attach", "show", "details", "buffsAttach", "order", "look", "clock", "cover", "place", "scale", "parts", "fx"],
+  clock: ["source", "hour12", "seconds", "format", "pattern"], cover: ["bar", "number", "percent", "fill", "template", "image", "excludeCapture", "nx", "ny", "at"],
   trigger: ["source", "when", "buffId", "secs", "pct", "hyst", "value"], only: ["source", "op", "value", "field"],
   parts: ["icon", "key", "text", "bar"], icon: ["on", "size", "border", "opacity", "at", "ox", "oy"], key: ["on", "size", "match", "style", "color", "at", "ox", "oy"],
   text: ["on", "str", "font", "size", "color", "weight", "edge", "edgeColor", "at", "ox", "oy"], bar: ["on", "stat", "style", "w", "h", "showPercent", "showValues", "backdrop", "look"],
@@ -181,7 +202,9 @@ export function validateV4(raw) {
     if (!isObj(a)) { errors.push(`${w}: must be an object`); return; }
     extra(a, KEYS.element, w, errors); extra(a.place, KEYS.place, `${w}.place`, errors); extra(a.trigger, KEYS.trigger, `${w}.trigger`, errors); extra(a.info, KEYS.info, `${w}.info`, errors); extra(a.attach, KEYS.attach, `${w}.attach`, errors); extra(a.repeat, KEYS.repeat, `${w}.repeat`, errors);
     if (typeof a.id !== "string" || !ID_RE.test(a.id)) errors.push(`${w}: id must match ${ID_RE}`); else if (ids.has(a.id)) errors.push(`${w}: duplicate id "${a.id}"`); else ids.add(a.id);
-    if (!ELEMENT_KINDS.includes(a.kind)) errors.push(`${w}: kind must be alert or panel`);
+    if (!ELEMENT_KINDS.includes(a.kind)) errors.push(`${w}: kind must be one of ${ELEMENT_KINDS.join(", ")}`);
+    extra(a.clock, KEYS.clock, `${w}.clock`, errors); extra(a.cover, KEYS.cover, `${w}.cover`, errors);
+    if (a.cover?.image && !normalizeCover(a.cover).image) errors.push(`${w}.cover.image: must be a PNG data address of at most ${COVER_IMAGE_MAX} characters`);
     if (a.group !== undefined && !gids.has(a.group)) errors.push(`${w}: unknown group "${a.group}"`);
     oneOf(a.place?.anchor, ANCHORS, `${w}.place.anchor`, errors); oneOf(a.content, CONTENTS, `${w}.content`, errors); oneOf(a.attach?.buffs, ATTACH_BUFFS, `${w}.attach.buffs`, errors);
     checkLook(a.look, `${w}.look`, errors); checkLook(a.parts?.bar?.look, `${w}.parts.bar.look`, errors);
