@@ -24,8 +24,14 @@ export const TEMPLATES = {
   "mp-danger": { tab: "alerts", label: "MP danger", hint: "Red glow and a chime below a lower percent of MP", make: () => danger("MP danger", { source: "mp", when: "below", pct: 8, hyst: 2 }, { icon: { ...ICON, size: 9 }, key: KEY, text: TEXT("MP danger") }, { anchor: "middle-center", dx: 0, dy: 10 }) },
   clock: { tab: "alerts", label: "Current time", hint: "A clock over the game", make: () => ({ name: "Current time", kind: "clock", group: "alerts", clock: { source: "local", hour12: false, seconds: false, format: "time", pattern: "HH:mm" }, parts: { icon: { ...ICON, on: false }, text: TEXT("22:48", "middle-center") }, place: { anchor: "top-center", dx: 0, dy: 2 } }) },
   "exp-cover": { tab: "alerts", label: "EXP cover", hint: "Hide the EXP on the game screen", make: () => ({ name: "EXP cover", kind: "cover", group: "alerts", cover: { bar: true, number: true, percent: true, fill: "game" }, parts: { icon: { ...ICON, on: false }, text: TEXT("No peeking", "middle-center") }, place: { anchor: "bottom-center", dx: 0, dy: 0 } }) },
+  "exp-counter-cover": { tab: "alerts", label: "EXP counter cover", hint: "Hide only the EXP number and percentage, with its own template", make: () => ({ name: "EXP counter cover", kind: "cover", group: "alerts", cover: { bar: false, number: true, percent: true, fill: "game" }, parts: { icon: { ...ICON, on: false }, text: TEXT("No peeking", "middle-center") }, place: { anchor: "bottom-center", dx: 0, dy: 0 } }) },
+  "exp-gauge-cover": { tab: "alerts", label: "EXP gauge cover", hint: "Hide only the EXP bar, with its own template", make: () => ({ name: "EXP gauge cover", kind: "cover", group: "alerts", cover: { bar: true, number: false, percent: false, fill: "game" }, parts: { icon: { ...ICON, on: false }, text: { ...TEXT("", "middle-center"), on: false } }, place: { anchor: "bottom-center", dx: 0, dy: 0 } }) },
   "exp-low": { tab: "alerts", label: "EXP low", hint: "Shows when EXP per hour drops", make: () => alert("EXP low", { source: "exp", when: "perHour-below", value: 1000000 }, { text: TEXT("EXP per hour is low", "middle-center") }, { anchor: "top-center", dx: 0, dy: 10 }) },
 };
+/** True when adding this cover would hide a part of the EXP that another cover already hides. */
+export function coverTaken(elements, cover) {
+  return elements.some((e) => e.kind === "cover" && ["bar", "number", "percent"].some((part) => e.cover[part] && cover[part]));
+}
 /** An id not used yet: base, base-2, base-3 ... (a-z0-9- only, at most 32). */
 export function uniqueId(base, list) {
   const root = String(base || "element").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 26) || "element", used = new Set(list.map((a) => a.id));

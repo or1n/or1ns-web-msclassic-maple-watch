@@ -9,7 +9,7 @@ import { mountCanvasEditor } from "/shared/js/canvas-editor.mjs";
 import { sectionCard } from "/shared/js/section-card.mjs";
 import { renderDocument } from "/maple-watch/overlay-element.mjs";
 import { layoutDocument } from "/maple-watch/js/element-layout.mjs";
-import { TEMPLATES, addFromTemplate, duplicateElement, moveElement, removeElement, setGroupMode } from "/maple-watch/js/element-presets.mjs";
+import { TEMPLATES, addFromTemplate, duplicateElement, moveElement, removeElement, setGroupMode, coverTaken } from "/maple-watch/js/element-presets.mjs";
 import { itemBoxes, itemOf, anchorOfItem, applyBoxes, effectCycle } from "/maple-watch/js/element-preview-math.mjs";
 import { elementKit } from "/maple-watch/js/element-kit.mjs";
 import { triggerBasic, triggerAdvanced } from "/maple-watch/js/element-trigger.mjs";
@@ -89,7 +89,7 @@ export function createElementsTab(c, kind) {
     const menu = Object.entries(TEMPLATES).filter(([, t]) => t.tab === "alerts");
     return html`<section class="ui-stack" aria-label=${noun + " list"}>
       <div class="row ui-listhead"><h2>Alerts and elements</h2>
-        <select class="select btn btn--primary btn--sm" aria-label=${"Add " + noun.toLowerCase()} @change=${(ev) => { const k = ev.target.value; ev.target.value = ""; if (!k) return; if (k === "exp-cover" && mine().some((e) => e.kind === "cover")) { c.toast("There is already an EXP cover", { tone: "warn" }); return; } let n = null; store.mutate("Add " + noun, (d) => { n = addFromTemplate(d, k); }); if (n) selectEl(n.id); else c.toast("The list is full (64 elements)", { tone: "warn" }); }}>
+        <select class="select btn btn--primary btn--sm" aria-label=${"Add " + noun.toLowerCase()} @change=${(ev) => { const k = ev.target.value; ev.target.value = ""; if (!k) return; const preset = TEMPLATES[k].make(); if (preset.kind === "cover" && coverTaken(mine(), preset.cover)) { c.toast("Another EXP cover already hides that part", { tone: "warn" }); return; } let n = null; store.mutate("Add " + noun, (d) => { n = addFromTemplate(d, k); }); if (n) selectEl(n.id); else c.toast("The list is full (64 elements)", { tone: "warn" }); }}>
           <option value="">+ Add ${noun.toLowerCase()}</option>${menu.map(([k, t]) => html`<option value=${k} title=${t.hint}>${t.label}</option>`)}</select>
         ${groups.map((g) => html`<div class="ui-seg" role="group" aria-label=${g.name + " group"}>${[["individual", "Individual"], ["merged", "Merged"]].map(([m, n]) => html`<button type="button" class="btn btn--sm" aria-pressed=${String(g.mode === m)} title=${m === "merged" ? "One place for the whole group, drawn as one block" : "Each element has its own place"} @click=${() => store.mutate("Group mode", (d) => { setGroupMode(d, g.id, m); })}>${n}</button>`)}</div>`)}
         <button class="btn btn--sm" type="button" ?disabled=${!store.history.canUndo} @click=${() => store.undo()}>Undo</button><button class="btn btn--sm" type="button" ?disabled=${!store.history.canRedo} @click=${() => store.redo()}>Redo</button></div>

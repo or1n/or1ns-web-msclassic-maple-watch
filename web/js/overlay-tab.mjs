@@ -94,10 +94,10 @@ export function mountOverlayTab(root, deps) {
   async function sure(title, text, ok, run) { if (await ask({ title, text, ok, tone: "danger" })) run(); }
   /** The EXP cover follows the number the reader finds: moved only when it is off by more than a game px. */
   function followExp() {
-    const a = deps.expAnchor?.(), el = a && store.doc.elements.find((e) => e.kind === "cover"); if (!el) return;
-    const p = el.cover.at;
-    if (p && Math.abs(p.x - a.x) < a.unit && Math.abs(p.y - a.y) < a.unit && Math.abs(p.unit - a.unit) < a.unit / 100 && Math.abs(p.split - a.split) < 2) return;
-    store.mutate("Place EXP cover", (d) => { d.elements.find((e) => e.id === el.id).cover.at = a; });
+    const a = deps.expAnchor?.(); if (!a) return;
+    const near = (p) => p && Math.abs(p.x - a.x) < a.unit && Math.abs(p.y - a.y) < a.unit && Math.abs(p.unit - a.unit) < a.unit / 100 && Math.abs(p.split - a.split) < 2;
+    const off = store.doc.elements.filter((e) => e.kind === "cover" && !near(e.cover.at)).map((e) => e.id);
+    if (off.length) store.mutate("Place EXP cover", (d) => { for (const e of d.elements) if (off.includes(e.id)) e.cover.at = a; });
   }
   function tickBars() {
     followExp();
