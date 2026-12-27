@@ -18,10 +18,48 @@ The share stays on while you move between the page's tabs, and an app update wai
 | --- | --- |
 | **Setup** | Share the game, check what was read, place the watch areas, set shortcuts |
 | **Alerts** | Buff, HP, MP and EXP alerts: icon and key, text, effects, sounds, which buffs to track |
-| **UI** | The panel over the game: style presets (Game, White, Compact, Minimal, Top strip, Outline), bar styles, backgrounds, text placement, padding, spacing and the buff row |
+| **UI** | The panel over the game: style presets (Game, White, Compact, Minimal, Top strip, Outline), bar styles, backgrounds, text placement, padding, spacing, the buff row and a cover that hides the game's EXP |
 | **Sessions** | Live EXP per hour, time and drops per map, with pause and quick reset |
 
-The Alerts tab also adds a clock (24 or 12 hour, date or own pattern) and an EXP cover that hides the EXP on the game window with an empty status bar, one of 30 ready-made covers, a picture or text. Each tab keeps its own named profiles. MWatch follows the profile the page used last. With MWatch the overlay is drawn on the game window; without it, sounds play in the browser and a small always-on-top window shows the alerts.
+The Alerts tab also adds a clock (24 or 12 hour, date or own pattern). The EXP cover on the UI tab hides the EXP on the game window with an empty status bar, one of 30 ready-made covers, a picture or text. Each tab keeps its own named profiles. MWatch follows the profile the page used last. With MWatch the overlay is drawn on the game window; without it, sounds play in the browser and a small always-on-top window shows the alerts.
+
+### Alerts
+
+Each alert has its own icon, text, key hint, place, effects and sound. MWatch draws it over the game.
+
+| Alert | Shows when | Default look |
+| --- | --- | --- |
+| **HP low** | HP drops below 30 % | Potion and key, appears once, silent |
+| **HP danger** | HP drops below 15 % | Bigger, red glow, chime every 1.5 s |
+| **MP low** | MP drops below 20 % | Potion and key, appears once, silent |
+| **MP danger** | MP drops below 8 % | Bigger, red glow, chime every 1.5 s |
+| **Buff ends** | A tracked buff runs out | Icon, key and name; pulses, with sound |
+| **EXP low** | EXP per hour drops under your number | Text, pulses, with sound |
+
+Every percentage can be changed. Each tracked buff has its own switches for sound, spoken name and the alert over the game.
+
+<img src="docs/screenshots/alert-hp.png" width="440" alt="HP alert over the character: potion and key"> <img src="docs/screenshots/alert-mp.png" width="440" alt="MP alert over the character: potion and key">
+
+### The panel, your way
+
+Untick what you do not need and the panel shrinks around what is left. Drag it, or pick one of nine places.
+
+| Playing | Panel |
+| --- | --- |
+| Grinding | <img src="docs/screenshots/overlay-exp-only.png" width="520" alt="EXP bar with EXP per hour, gained and session time"> |
+| Bossing | <img src="docs/screenshots/overlay-hp-mp-corner.png" width="520" alt="Only HP and MP, in the top left corner"> |
+| Max level | <img src="docs/screenshots/overlay-no-exp.png" width="520" alt="HP, MP and details without EXP"> |
+| Clean bars | <img src="docs/screenshots/overlay-bars-only.png" width="520" alt="Bars without numbers or percentages"> |
+
+<details>
+<summary><b>Style presets (4)</b></summary>
+<br>
+
+<img src="docs/screenshots/overlay-compact.png" width="440" alt="Compact preset"> <img src="docs/screenshots/overlay-minimal.png" width="440" alt="Minimal preset">
+
+<img src="docs/screenshots/overlay-top-strip.png" width="440" alt="Top strip preset"> <img src="docs/screenshots/overlay-wood.png" width="440" alt="Wood background">
+
+</details>
 
 <details>
 <summary><b>More screenshots (4)</b></summary>
@@ -29,7 +67,7 @@ The Alerts tab also adds a clock (24 or 12 hour, date or own pattern) and an EXP
 
 <img src="docs/screenshots/tab-alerts.png" width="900" alt="Alerts tab">
 
-<img src="docs/screenshots/alerts-cover.png" width="900" alt="Alerts tab with the EXP cover element">
+<img src="docs/screenshots/alerts-cover.png" width="460" alt="The Hide the game's EXP card on the UI tab">
 
 <img src="docs/screenshots/tab-ui.png" width="900" alt="UI tab">
 
@@ -46,7 +84,7 @@ The Alerts tab also adds a clock (24 or 12 hour, date or own pattern) and an EXP
 | **Front end** | Plain ES modules drawn with lit-html; Trusted Types and a strict Content-Security-Policy; workers for screen reading |
 | **Back end** | Hub routes (`routes-*.mjs`) for overlay, alerts, readings, sessions, shortcuts and the MWatch link |
 | **Maths** | Pure, tested screen readers and layout rules in `formulas/`; MWatch is checked against the same test vectors |
-| **Speed** | Buffs, HP, MP and EXP up to 20 times a second; the map once a second |
+| **Speed** | Buffs, HP, MP and EXP 10 to 20 times a second on automatic, or a rate from 10 to 30 you set; the map once a second |
 | **Safety** | Screen capture only, with your consent; the hub answers only on your PC |
 
 ## Run

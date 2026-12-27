@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TEMPLATES, addFromTemplate, duplicateElement, moveElement, removeElement, setGroupMode, copyElementStyle, uniqueId, coverTaken } from "./element-presets.mjs";
+import { TEMPLATES, addFromTemplate, duplicateElement, moveElement, removeElement, setGroupMode, copyElementStyle, uniqueId, coverTaken, setExpHidden } from "./element-presets.mjs";
 import { normalizeV4, validateV4 } from "../../formulas/overlay-v4.mjs";
 
 test("every template makes a valid element and a valid document, in the right group", () => {
@@ -25,6 +25,14 @@ test("moving skips elements of the other tab", () => {
   const doc = { elements: [] }; addFromTemplate(doc, "hp-low"); addFromTemplate(doc, "vitals"); addFromTemplate(doc, "mp-low");
   assert.ok(moveElement(doc, "mp-low", -1));
   assert.deepEqual(doc.elements.map((e) => e.id), ["mp-low", "vitals", "hp-low"]);
+});
+
+test("hiding the EXP adds one full cover, then only switches the covers on and off", () => {
+  const doc = normalizeV4(null);
+  assert.equal(setExpHidden(doc, false), true); assert.equal(doc.elements.length, 0);
+  assert.equal(setExpHidden(doc, true), true); assert.equal(doc.elements.length, 1);
+  const c = doc.elements[0]; assert.deepEqual([c.kind, c.on, c.cover.bar, c.cover.number, c.cover.percent], ["cover", true, true, true, true]);
+  setExpHidden(doc, false); assert.equal(c.on, false); setExpHidden(doc, true); assert.equal(c.on, true); assert.equal(doc.elements.length, 1);
 });
 
 test("the counter and the gauge can each have their own cover, never twice", () => {

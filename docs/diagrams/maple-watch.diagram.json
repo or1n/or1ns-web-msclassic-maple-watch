@@ -46,14 +46,14 @@
           "role": "output",
           "row": 0,
           "lines": [
-            "without MWatch: sounds",
-            "and a stay-on-top window"
+            "without MWatch: decides alerts,",
+            "sounds, stay-on-top window"
           ]
         }
       ]
     },
     {
-      "title": "Readers (10 to 20 a second)",
+      "title": "Readers (10 to 30 a second)",
       "nodes": [
         {
           "id": "areas",
@@ -82,12 +82,13 @@
       "nodes": [
         {
           "id": "det",
-          "title": "Shared detector",
+          "title": "Live feed",
           "role": "process",
           "row": 0,
           "lines": [
-            "below threshold: alert on",
-            "above or re-cast: off at once"
+            "readings from the page are",
+            "sent on as events (SSE);",
+            "key-press limits"
           ]
         },
         {
@@ -106,8 +107,9 @@
           "role": "store",
           "row": 2,
           "lines": [
-            "alerts and Vitals panel",
-            "one document, saved profiles"
+            "alerts, Vitals panel, clock,",
+            "EXP cover: one document,",
+            "saved profiles"
           ]
         }
       ]
@@ -121,8 +123,8 @@
           "role": "component",
           "row": 1,
           "lines": [
-            "tray, hotkeys: reset, pause",
-            "plays the sounds"
+            "decides alerts, plays sounds;",
+            "tray, hotkeys: reset, pause"
           ]
         },
         {
@@ -131,8 +133,8 @@
           "role": "output",
           "row": 0,
           "lines": [
-            "alerts and Vitals panel",
-            "drawn over the game"
+            "alerts, Vitals panel, clock,",
+            "EXP cover over the game"
           ]
         }
       ]

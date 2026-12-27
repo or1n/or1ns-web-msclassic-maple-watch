@@ -32,6 +32,13 @@ export const TEMPLATES = {
 export function coverTaken(elements, cover) {
   return elements.some((e) => e.kind === "cover" && ["bar", "number", "percent"].some((part) => e.cover[part] && cover[part]));
 }
+/** The UI tab's "Hide the game's EXP": switches every cover on or off, adding a full one the first time. False when the list is full. */
+export function setExpHidden(doc, on) {
+  const covers = doc.elements.filter((e) => e.kind === "cover");
+  if (!covers.length) return !on || !!addFromTemplate(doc, "exp-cover");
+  for (const e of covers) e.on = on;
+  return true;
+}
 /** An id not used yet: base, base-2, base-3 ... (a-z0-9- only, at most 32). */
 export function uniqueId(base, list) {
   const root = String(base || "element").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 26) || "element", used = new Set(list.map((a) => a.id));
