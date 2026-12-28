@@ -2,6 +2,8 @@
 import "./br-match.mjs";
 import { AREA as WATCHED, preset as presetNow, areaNotice } from "./br-core.mjs";
 import { createSlowWatch } from "/shared/js/slow-watch.mjs";
+import { createWorkBudget } from "/shared/js/work-budget.mjs";
+import { createSettled } from "./br-settled.mjs";
 import { reading } from "./reading-gate.mjs";
 import { was as wasUp, pos as posNow, best as bestNow, seenAt as seenNow, NW as nativeW, NH as nativeH, lastSec as secsNow } from "./br-match.mjs";
 import { readRecord } from "/maple-watch/js/last-read.mjs";
@@ -13,6 +15,9 @@ import { otherSize } from "./br-size.mjs";
 import { countdownStep, recast } from "./br-ui.mjs";
 
 let busy = false;
+// Whole-area searches run on the page's own thread. With several buffs down they took most of every second and the page froze,
+// so together they get at most a quarter of it, the longest waiting buff first. A buff lost a moment ago is searched at once.
+const searches = createWorkBudget({ share: .25, burstMs: 50 }), matchedAt = {}, settled = createSettled();
 export const known = {}, lastK = {};   // last spot each buff was seen, kept after it is gone: a recast shows up there
 export let lastColorDiff = 1, COLOR_MIN = 45;   // only clearly coloured pixels (a potion's liquid, the green +), not a tinted slot background
 function bandAt(tp, x, y, st = 1) {
@@ -162,8 +167,9 @@ async function look() {
   if (screenDark()) { forgetMisses(); const now = Date.now(); for (const k of Object.keys(was)) if (was[k]) seenAt[k] = now; for (const t of Object.values(TRK)) t.lastAt = now; lastDarkAt = now; perf.dark = (perf.dark || 0) + 1; busy = false; perf.ms += performance.now() - t0; return; }
   try {
     const buffs = preset().buffs;
+    searches.pass();
     for (let i = 0; i < buffs.length; i++) try { checkBuff(buffs[i], i); } catch (e) { console.warn(e); setStatus(i, "grey", "error: " + e.message); }
-    try { eliminate(buffs); } catch (e) { console.warn(e); }
+    try { searches.run("slots", () => eliminate(buffs)); } catch (e) { console.warn(e); }
   } catch (e) { console.warn(e); } finally { busy = false; perf.ms += performance.now() - t0; }
 }
 function checkBuff(b, i) {
@@ -178,28 +184,31 @@ function checkBuff(b, i) {
       if (b.tplW && (b.tplW > NW || b.tplW > NH)) { delete b.tplW; delete sweepDone[b.name]; }   // a size that cannot fit the area is wrong: find it again
       if (!b.tplW && !sizeTried[b.name]) { sizeTried[b.name] = Date.now(); if (raw[0].w <= NW && raw[0].w <= NH) b.tplW = raw[0].w; }
       if (!b.tplW && Date.now() - (sweepDone[b.name] || 0) < 30000) { setStatus(i, "grey", best[i] != null ? `not up · match ${Math.round(best[i] * 100)}%` : "not up"); return; }
-      if (!b.tplW) { const r = findSize(b, raw); if (!r) { setStatus(i, "grey", `finding icon size… ${scan[b.name]?.w || ""} px`); return; } best[i] = r.s; if (!b.tplW) { setStatus(i, "grey", `not up · match ${Math.round(r.s * 100)}%`); return; } }
+      if (!b.tplW) { const r = searches.run("size:" + i, () => findSize(b, raw)).value; if (!r) { setStatus(i, "grey", `finding icon size… ${scan[b.name]?.w || ""} px`); return; } best[i] = r.s; if (!b.tplW) { setStatus(i, "grey", `not up · match ${Math.round(r.s * 100)}%`); return; } }
       let tpls = b.tplW ? atSize(b.name, raw, b.tplW) : raw;
       if (tpls[0].w > NW || tpls[0].w > NH) { setStatus(i, "grey", "watched area smaller than the icon"); return; }
       // where it is: near the spot it was last seen (fast), else the whole area at most every 1.5 s
-      const near = pos[i] || known[i]; let hit = near ? searchTpl(tpls, near, lastK[i] || 0) : null;
+      const near = pos[i] || known[i]; let hit = near ? (was[i] ? settled.same(i, near, tpls[0].w, NG, NW, NH) : null) ?? searchTpl(tpls, near, lastK[i] || 0) : null;
       // not where it was: first along the row the other buffs sit in (a new buff pushes the others sideways), then the whole area
-      if ((!hit || hit.s < MATCH) && !near) { const r = rowSearch(tpls, i); if (r && r.s >= MATCH) hit = r; }
-      if (!hit || hit.s < MATCH) { if (Date.now() - (lastSearch[i] || 0) >= 200 || !near) { lastSearch[i] = Date.now(); const r = rowSearch(tpls, i); hit = r && r.s >= MATCH ? r : searchTpl(tpls); } }
+      if ((!hit || hit.s < MATCH) && (!near || Date.now() - (lastSearch[i] || 0) >= 200)) {
+        const got = searches.run(i, () => { const r = rowSearch(tpls, i); return r && r.s >= MATCH ? r : searchTpl(tpls); }, { urgent: was[i] && Date.now() - (matchedAt[i] || 0) < 1000 });
+        if (got.ran) { lastSearch[i] = Date.now(); hit = got.value; }
+      }
       const other = otherSize({ found: !!hit && hit.s >= MATCH, tplW: b.tplW, recW: recW(b), fits: Math.min(NW, NH), triedAt: resized[i], now: Date.now() });
-      if (other) {
+      if (other) searches.run("resize:" + i, () => {
         resized[i] = Date.now();
         const at = atSize(b.name, raw, other), r = searchTpl(at);
         if (r && r.s >= MATCH) { b.tplW = other; delete b.castW; save(); tpls = at; hit = r; }
-      }
+      });
       if (hit && hit.s >= MATCH && takenByBetter(i, hit)) hit = { ...hit, s: Math.min(hit.s, MATCH - .01) };
       // the game's icons have no countdown numbers, so in the last minute an icon already found here scores lower: it stays at its own spot
       if (hit && hit.s < MATCH && hit.s >= HOLD && was[i] && pos[i] && Math.abs(hit.x - pos[i].x) <= 2 && Math.abs(hit.y - pos[i].y) <= 2 && (leftOf(i) ?? 0) <= 75 && !takenByBetter(i, hit)) hit = { ...hit, s: MATCH };
       if (hit) best[i] = hit.s;
       if (hit && hit.s >= MATCH) {
-        pos[i] = known[i] = { x: hit.x, y: hit.y }; lastK[i] = hit.k; if (b.tplW) rememberSize(b); seenAt[i] = Date.now(); if (!was[i]) upSince[i] = Date.now(); /** @type {any} */ (window).__lastSeen = Date.now();
+        pos[i] = known[i] = { x: hit.x, y: hit.y }; matchedAt[i] = Date.now(); lastK[i] = hit.k; if (b.tplW) rememberSize(b); seenAt[i] = Date.now(); if (!was[i]) upSince[i] = Date.now(); /** @type {any} */ (window).__lastSeen = Date.now();
         endAlert(i); delete missSince[i];
-        const left = tpls[hit.k].left, rd = digRead(b, hit.x, hit.y, b.tplW);
+        const left = tpls[hit.k].left, rd = hit.cached ? hit.rd : digRead(b, hit.x, hit.y, b.tplW);
+        if (!hit.cached) settled.keep(i, hit, tpls[0].w, NG, NW, rd);
         const s = readClock(i, b, rd, left), secs = s > 0 && s < 60 ? Math.max(1, Math.round(s)) : null;
         if (secs != null && b.countAt && secs <= b.countAt && secs !== lastSec[i]) { lastSec[i] = secs; countdownStep(b, secs); }
         setStatus(i, "on", (s > 0 ? sayLeft(s) : "up") + ` · ${Math.round(hit.s * 100)}%`);   // the time is an indication only: up or gone is decided by the icon
