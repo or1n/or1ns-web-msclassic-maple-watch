@@ -41,3 +41,12 @@ test("the counter and the gauge can each have their own cover, never twice", () 
   assert.equal(coverTaken([counter, gauge], TEMPLATES["exp-cover"].make().cover), true);
   assert.equal(coverTaken([gauge], gauge.cover), true);
 });
+
+test("an old cover keeps its settings: the empty bar becomes the ready-made empty gauge, the old nudge is dropped, the capture choice moves to the overlay", () => {
+  const d = normalizeV4({ v: 4, elements: [{ id: "exp-cover", kind: "cover", on: true, cover: { fill: "game", template: "leet", excludeCapture: false, nx: 11, ny: -2 } }] });
+  const c = d.elements[0].cover;
+  assert.deepEqual([c.fill, c.template, c.nx, c.ny, c.geo], ["template", "empty", 0, 0, 2]);
+  assert.equal(d.excludeCapture, false);
+  const again = normalizeV4({ ...d, elements: [{ ...d.elements[0], cover: { ...c, nx: 3 } }], excludeCapture: true });
+  assert.deepEqual([again.elements[0].cover.nx, again.excludeCapture], [3, true]);
+});

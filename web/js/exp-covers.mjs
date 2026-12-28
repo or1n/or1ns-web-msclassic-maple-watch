@@ -93,7 +93,6 @@ function letters(px, s, x, y) {
     }
   }
 }
-const numsWidth = (s) => [...s].reduce((w, c) => w + NUM[c][1] - 1, 1);
 
 /** Draws one template over the gauge of a cover (rects of coverRects(); the number line is not part of a ready-made cover).
  *  images: { key of ASSETS: loaded picture }; a missing picture is left out. Returns false for an unknown id. */

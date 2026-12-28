@@ -19,15 +19,15 @@ test("thirty templates with unique ids and served pictures only", () => {
 });
 
 test("every letter of every caption exists and every caption fits the gauge", () => {
-  for (const t of TEMPLATES) for (const s of [t.bar.text, t.line?.text].filter(Boolean)) {
+  for (const t of TEMPLATES) for (const s of [t.bar.text].filter(Boolean)) {
     for (const c of s) if (c !== " ") assert.ok(textWidth(c) > 0 && drawsInk(c), `${t.id}: ${c}`);
     assert.ok(textWidth(s) + (t.bar.sprite ? t.bar.sprite.sw + 8 : 4) <= 110, `${t.id}: ${s}`);
   }
 });
 function drawsInk(c) {
   const ctx = recorder();
-  TEMPLATES.push({ id: "probe", bar: { plain: true }, line: { text: c } });
-  drawTemplate(ctx, "probe", [{ type: "line", x: 0, y: 0, w: 20, h: 11 }], 1);
+  TEMPLATES.push({ id: "probe", bar: { text: c } });
+  drawTemplate(ctx, "probe", [{ type: "bar", x: 0, y: 0, w: 117, h: 16 }], 1);
   TEMPLATES.pop();
   return ctx.calls.some((x) => x[0] === "fill" && x[3] === 1);
 }
@@ -36,6 +36,7 @@ test("whole screen px per game px at every game resolution, sprites never left o
   for (const [W, H] of RES) {
     const u = H / 768, rects = coverRects(COVER, W, H, { x: 0.6, y: 0.93, unit: 1 / 768, split: 20 });
     const k = coverScale(u, rects[1]);
+    const none = recorder(); drawTemplate(none, "empty", [rects[0]], u, images); assert.equal(none.calls.length, 0, "a ready-made cover never draws on the number line");
     assert.ok(Number.isInteger(k) && k >= 1);
     for (const t of TEMPLATES) {
       const ctx = recorder();
@@ -50,8 +51,8 @@ test("whole screen px per game px at every game resolution, sprites never left o
 test("the newer bottom bar has its own gauge place", () => {
   const at = { x: 1025 / 1920, y: 1051 / 1080, unit: 1 / 1080, split: 38, main: true };
   const [line, bar] = coverRects(COVER, 1920, 1080, at);
-  assert.deepEqual([bar.x, bar.y, bar.w, bar.h].map(Math.round), [1000, 1062, 116, 16]);
-  assert.deepEqual([line.x, line.x + line.w].map(Math.round), [1024, 1116]);
+  assert.deepEqual([bar.x, bar.y, bar.w, bar.h].map(Math.round), [1000, 1062, 117, 16]);
+  assert.deepEqual([line.x, line.x + line.w].map(Math.round), [1024, 1117]);
 });
 
 test("unknown id draws nothing", () => {
@@ -59,4 +60,19 @@ test("unknown id draws nothing", () => {
   const ctx = recorder();
   assert.equal(drawTemplate(ctx, "nope", [], 1), false);
   assert.equal(ctx.calls.length, 0);
+});
+
+test("the gauge sits where the game's own status bar puts it, so no nudge is needed", () => {
+  // StatusBar.img: posNumberExp (470,45), ExpGaugeLeftTop (444,55), ExpGaugeRightBottom (561,71)
+  const at = { x: 470 / 800, y: 45 / 600, unit: 1 / 600, split: 25 };
+  const [line, bar] = coverRects(COVER, 800, 600, at);
+  assert.deepEqual([bar.x, bar.y, bar.w, bar.h, bar.row].map(Math.round), [444, 55, 117, 16, 55]);
+  assert.deepEqual([line.x, line.x + line.w, line.y, line.row].map(Math.round), [469, 561, 43, 43]);
+});
+
+test("a very long number pushes the line's right end past the gauge, never past the panel", () => {
+  const at = { x: 470 / 800, y: 45 / 600, unit: 1 / 600, split: 55 };
+  const [line] = coverRects(COVER, 800, 600, at);
+  assert.equal(Math.round(line.x + line.w), 567);
+  assert.ok(line.x + line.w <= 569);
 });

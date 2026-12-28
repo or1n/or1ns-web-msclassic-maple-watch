@@ -22,7 +22,7 @@ The share stays on while you move between the page's tabs, and an app update wai
 
 The session bar above every tab shows live EXP per hour, time and drops per map, with pause, quick reset and history.
 
-The Alerts tab also adds a clock (24 or 12 hour, date or own pattern). The EXP cover on the UI tab hides the EXP on the game window with an empty status bar, one of 30 ready-made covers, a picture or text. Each tab keeps its own named profiles. MWatch follows the profile the page used last. With MWatch the overlay is drawn on the game window; without it, sounds play in the browser and a small always-on-top window shows the alerts.
+The Alerts tab also adds a clock (24 or 12 hour, date or own pattern). The EXP cover on the UI tab hides the EXP on the game window with one of 30 ready-made covers (the empty gauge among them), a picture or text. Each tab keeps its own named profiles. MWatch follows the profile the page used last. With MWatch the overlay is drawn on the game window; without it, sounds play in the browser and a small always-on-top window shows the alerts.
 
 ### Alerts
 
@@ -60,7 +60,7 @@ Untick what you do not need and the panel shrinks around what is left. Drag it, 
 
 ### Hide the game's EXP
 
-Tick "Cover the EXP on the game screen" on the UI tab to stop seeing your EXP while you play. MWatch draws an empty gauge over the game's EXP bar, number and percentage, on both the classic and the newer bottom bar; the panel can still show your real value, or not. Number, percentage and gauge can be covered one by one, with a ready-made cover, your own picture or text.
+Tick "Cover the EXP on the game screen" on the UI tab to stop seeing your EXP while you play. MWatch covers the game's EXP gauge, number and percentage, sized and coloured from the game's own status bar art, so no nudging is needed; the panel can still show your real value, or not. Number, percentage and gauge can be covered one by one. The gauge takes a ready-made cover, your own picture or text; arrow buttons nudge the cover if you ever want to. "Keep the overlay out of screen captures" (under Show on screen) applies to the whole overlay.
 
 <img src="docs/screenshots/cover-ingame.png" width="900" alt="The game with its EXP covered by an empty gauge, the panel above still showing EXP and two buffs">
 
