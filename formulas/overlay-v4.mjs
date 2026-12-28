@@ -11,7 +11,7 @@ export const ELEMENT_KINDS = ["alert", "panel", "clock", "cover"];
 /** "current time" element: where the time comes from and how it is written. "local" = this PC (MWatch) or the browser; "session" = the session timer. */
 export const CLOCK_SOURCES = ["local", "utc", "session"], CLOCK_FORMATS = ["time", "date", "weekday", "custom"];
 /** The EXP cover: what it hides, and what it is filled with. */
-export const COVER_FILLS = ["game", "template", "image", "text"], COVER_IMAGE_MAX = 60000;
+export const COVER_FILLS = ["template", "image", "text"], COVER_IMAGE_MAX = 60000;
 const IMAGE_RE = /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/;
 export const CONTENTS = ["exp-bar", "hp-bar", "mp-bar", "bars", "info", "buffs"];
 export const INFO_ROWS = ["perhour", "gained", "levelups", "ttl", "left", "session", "map"];
@@ -92,9 +92,11 @@ export function normalizeClock(c) {
 }
 export function normalizeCover(c) {
   const i = isObj(c) ? c : {}, at = isObj(i.at) ? i.at : null, image = typeof i.image === "string" && i.image.length <= COVER_IMAGE_MAX && IMAGE_RE.test(i.image) ? i.image : "";
+  // geo 2: the gauge position follows the game's own layout. Older documents held a nudge that made up for the old position: dropped once.
+  const nudge = i.geo === 2, empty = i.fill === "game";   // "game" (empty bar) is now the ready-made cover "empty"
   return {
-    bar: bool(i.bar, true), number: bool(i.number, true), percent: bool(i.percent, true), fill: pick(i.fill, COVER_FILLS, "game"), template: typeof i.template === "string" && /^[a-z0-9-]{1,24}$/.test(i.template) ? i.template : "empty", image, excludeCapture: bool(i.excludeCapture, true),
-    nx: int(i.nx, -200, 200, 0), ny: int(i.ny, -200, 200, 0),
+    geo: 2, bar: bool(i.bar, true), number: bool(i.number, true), percent: bool(i.percent, true), fill: pick(i.fill, COVER_FILLS, "template"), template: !empty && typeof i.template === "string" && /^[a-z0-9-]{1,24}$/.test(i.template) ? i.template : "empty", image,
+    nx: nudge ? int(i.nx, -200, 200, 0) : 0, ny: nudge ? int(i.ny, -200, 200, 0) : 0,
     at: at && Number(at.unit) > 0 ? { x: num(at.x, 0, 1, 0), y: num(at.y, 0, 1, 0), unit: num(at.unit, 0.0002, 0.05, 1 / 768), split: int(at.split, 0, 120, 20), ...(at.main === true ? { main: true } : {}) } : null,
   };
 }
@@ -136,6 +138,9 @@ export function normalizeGroup(g, index = 0) {
 
 const area = (a, def) => { const i = isObj(a) ? a : {}; return { x: r2(num(i.x, 0, 100, def.x)), y: r2(num(i.y, 0, 100, def.y)), w: r2(num(i.w, 0, 100, def.w)), h: r2(num(i.h, 0, 100, def.h)), mode: pick(i.mode, AREA_MODES, "auto"), lock: bool(i.lock, false) }; };
 
+/** "Keep the overlay out of screen captures" used to sit on the EXP cover: a document from then keeps what it had. */
+const keptOut = (elements) => (Array.isArray(elements) ? elements : []).some((e) => e?.kind === "cover" && e.cover?.excludeCapture !== false);
+
 export function normalizeV4(raw) {
   const i = isObj(raw) ? raw : {}, ref = isObj(i.screen?.ref) ? i.screen.ref : {}, w = isObj(i.watch) ? i.watch : {}, ar = isObj(w.areas) ? w.areas : {};
   const areas = {}; for (const n of AREA_NAMES) areas[n] = area(ar[n], AREA_DEFAULTS[n]);
@@ -153,6 +158,7 @@ export function normalizeV4(raw) {
     screen: { ref: { w: int(ref.w, 320, 7680, 1920), h: int(ref.h, 240, 4320, 1080) } },
     watch: { areas, iconPx: int(w.iconPx, 8, 128, 32) },
     groups, elements,
+    excludeCapture: typeof i.excludeCapture === "boolean" ? i.excludeCapture : keptOut(i.elements),
     design: isObj(i.design) ? i.design : null, parts: { buffs: { on: bool(i.parts?.buffs?.on, true) } },
   };
   const legacy = isObj(i.legacy) ? i.legacy : {};
@@ -161,10 +167,10 @@ export function normalizeV4(raw) {
 }
 
 const KEYS = {
-  doc: ["v", "rev", "updated_at", "parseFps", "screen", "watch", "groups", "elements", "design", "parts", "legacy"],
+  doc: ["v", "rev", "updated_at", "parseFps", "screen", "watch", "groups", "elements", "design", "parts", "legacy", "excludeCapture"],
   group: ["id", "name", "mode", "place", "flow", "gap", "rows"], place: ["anchor", "dx", "dy"],
   element: ["id", "name", "on", "group", "kind", "trigger", "only", "holdMs", "repeat", "content", "info", "attach", "show", "details", "buffsAttach", "order", "look", "clock", "cover", "place", "scale", "parts", "fx"],
-  clock: ["source", "hour12", "seconds", "format", "pattern"], cover: ["bar", "number", "percent", "fill", "template", "image", "excludeCapture", "nx", "ny", "at"],
+  clock: ["source", "hour12", "seconds", "format", "pattern"], cover: ["bar", "number", "percent", "fill", "template", "image", "excludeCapture", "nx", "ny", "at", "geo"],
   trigger: ["source", "when", "buffId", "secs", "pct", "hyst", "value"], only: ["source", "op", "value", "field"],
   parts: ["icon", "key", "text", "bar"], icon: ["on", "size", "border", "opacity", "at", "ox", "oy"], key: ["on", "size", "match", "style", "color", "at", "ox", "oy"],
   text: ["on", "str", "font", "size", "color", "weight", "edge", "edgeColor", "at", "ox", "oy"], bar: ["on", "stat", "style", "w", "h", "showPercent", "showValues", "backdrop", "look"],

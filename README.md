@@ -19,7 +19,8 @@ The share stays on while you move between the page's tabs, and an app update wai
 | **Setup** | Share the game, check what was read, place the watch areas, set shortcuts |
 | **Alerts** | Buff, HP, MP and EXP alerts: icon and key, text, effects, sounds, which buffs to track |
 | **UI** | The panel over the game: style presets (Game, White, Compact, Minimal, Top strip, Outline), bar styles, backgrounds, text placement, padding, spacing, the buff row and a cover that hides the game's EXP |
-| **Sessions** | Live EXP per hour, time and drops per map, with pause and quick reset |
+
+The session bar above every tab shows live EXP per hour, time and drops per map, with pause, quick reset and history.
 
 The Alerts tab also adds a clock (24 or 12 hour, date or own pattern). The EXP cover on the UI tab hides the EXP on the game window with an empty status bar, one of 30 ready-made covers, a picture or text. Each tab keeps its own named profiles. MWatch follows the profile the page used last. With MWatch the overlay is drawn on the game window; without it, sounds play in the browser and a small always-on-top window shows the alerts.
 
@@ -38,7 +39,7 @@ Each alert has its own icon, text, key hint, place, effects and sound. MWatch dr
 
 Every percentage can be changed. Each tracked buff has its own switches for sound, spoken name and the alert over the game.
 
-<img src="docs/screenshots/alert-hp.png" width="440" alt="HP alert over the character: potion and key"> <img src="docs/screenshots/alert-mp.png" width="440" alt="MP alert over the character: potion and key">
+<img src="docs/screenshots/alert-hp.png" width="328" alt="HP alert over the character: potion and key"> <img src="docs/screenshots/alert-mp.png" width="328" alt="MP alert over the character: potion and key">
 
 ### The panel, your way
 
@@ -46,16 +47,16 @@ Untick what you do not need and the panel shrinks around what is left. Drag it, 
 
 | Playing | Panel |
 | --- | --- |
-| Grinding | <img src="docs/screenshots/overlay-exp-only.png" width="520" alt="EXP bar with EXP per hour, gained and session time"> |
-| Bossing | <img src="docs/screenshots/overlay-hp-mp-corner.png" width="520" alt="Only HP and MP, in the top left corner"> |
-| Max level | <img src="docs/screenshots/overlay-no-exp.png" width="520" alt="HP, MP and details without EXP"> |
-| Clean bars | <img src="docs/screenshots/overlay-bars-only.png" width="520" alt="Bars without numbers or percentages"> |
+| Grinding | <img src="docs/screenshots/overlay-exp-only.png" width="390" alt="EXP bar with EXP per hour, gained and session time"> |
+| Bossing | <img src="docs/screenshots/overlay-hp-mp-corner.png" width="458" alt="Only HP and MP, in the top left corner"> |
+| Max level | <img src="docs/screenshots/overlay-no-exp.png" width="390" alt="HP, MP and details without EXP"> |
+| Clean bars | <img src="docs/screenshots/overlay-bars-only.png" width="390" alt="Bars without numbers or percentages"> |
 
 ### Style presets
 
-<img src="docs/screenshots/overlay-compact.png" width="440" alt="Compact preset"> <img src="docs/screenshots/overlay-minimal.png" width="440" alt="Minimal preset">
+<img src="docs/screenshots/overlay-compact.png" width="390" alt="Compact preset"> <img src="docs/screenshots/overlay-minimal.png" width="390" alt="Minimal preset">
 
-<img src="docs/screenshots/overlay-top-strip.png" width="440" alt="Top strip preset"> <img src="docs/screenshots/overlay-wood.png" width="440" alt="Wood background">
+<img src="docs/screenshots/overlay-top-strip.png" width="390" alt="Top strip preset"> <img src="docs/screenshots/overlay-wood.png" width="390" alt="Wood background">
 
 ### Hide the game's EXP
 
@@ -65,15 +66,15 @@ Tick "Cover the EXP on the game screen" on the UI tab to stop seeing your EXP wh
 
 <img src="docs/screenshots/cover-bar.png" width="610" alt="The bottom bar close up: HP and MP as usual, EXP empty">
 
-### More screenshots
+### The Alerts and UI tabs
 
 <img src="docs/screenshots/tab-alerts.png" width="900" alt="Alerts tab">
 
-<img src="docs/screenshots/alerts-cover.png" width="460" alt="The Hide the game's EXP card on the UI tab">
+<img src="docs/screenshots/alerts-cover.png" width="404" alt="The Hide the game's EXP card on the UI tab">
 
 <img src="docs/screenshots/tab-ui.png" width="900" alt="UI tab">
 
-<img src="docs/screenshots/mwatch-drawing.png" width="900" alt="The panel as MWatch draws it">
+<img src="docs/screenshots/mwatch-drawing.png" width="390" alt="The panel as MWatch draws it">
 
 ## How it is built
 
@@ -104,7 +105,7 @@ Tests: `node --test "msclassic/apps/maple-watch/**/*.test.mjs"`.
 
 A rule can ask MWatch to press a key. This is **off by default**, has its own stop switch, and may be against a game's rules: use it only where they allow it, at your own risk.
 
-No screen picture is saved: the page reads the shared window in memory only.
+No screen picture is saved: the page reads the shared window in memory only. Report a problem through this repository's Issues page.
 
 ## Related
 

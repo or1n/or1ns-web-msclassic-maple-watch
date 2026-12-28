@@ -5,7 +5,6 @@ const GAUGE = "/data/sprites/hud/gauge/", MOB = "/data/sprites/mobs/", ICON = "/
 export const ASSETS = {
   frame: GAUGE + "frame-exp.png",
   fill: GAUGE + "fill-exp.png",
-  nums: "/data/sprites/hud/fonts/mainbar-exp.png",
   snail: MOB + "3/stand/0.png",
   shock: MOB + "9/hit1/0.png",
   cap: MOB + "9/die1/2.png",
@@ -27,9 +26,8 @@ export const ASSETS = {
   blue: MOB + "14/stand/0.png",
 };
 
-// the status bar's own colours (overlay-static.mjs PANEL from row 3, and the empty gauge)
-const PANEL = ["#545b62", "#50585e", "#4c545a", "#485157", "#454d53", "#414a4f", "#3f474d", "#3c454a", "#394247", "#363f45", "#343d43", "#323b40", "#31393e"];
-const TROUGH = "#cccccc", INK = "#ffffff", EDGE = "#101010";
+// the panel colour under the gauge and the empty gauge (overlay-static.mjs UNDER and TROUGH)
+const UNDER = "#31393e", TROUGH = "#cccccc", INK = "#ffffff", EDGE = "#101010";
 
 // own 5 x 7 letters, one number per row, bit 4 = left column
 const FONT = {
@@ -45,17 +43,11 @@ const ROWS = Object.fromEntries(Object.entries(FONT).map(([c, s]) => [c, [...s.r
 /** Width in game px: a letter is 5 wide plus 1 of space, a blank is 3. */
 export const textWidth = (s) => [...s].reduce((w, c) => w + (c === " " ? 3 : 6), 0) - 1;
 
-// the game's digits in mainbar-exp.png: [x in the atlas, width]; neighbours share one edge column, as in the game
-const NUM = {
-  0: [0, 7], 1: [8, 4], 2: [13, 7], 3: [21, 7], 4: [29, 7], 5: [37, 7], 6: [45, 7], 7: [53, 7], 8: [61, 7], 9: [69, 7],
-  "[": [77, 7], "]": [85, 4], "%": [98, 9],
-};
-
 export const TEMPLATES = [
-  { id: "empty", name: "Empty gauge", about: "Looks like 0 EXP: the game's own empty gauge and nothing else.", bar: {} },
-  { id: "blank", name: "Missing bar", about: "Plain status bar colour, as if the EXP bar was never there.", bar: { plain: true } },
-  { id: "over-9000", name: "Over 9000", about: "A full bar that says OVER 9000!", line: { text: "OVER 9000" }, bar: { full: true, text: "OVER 9000!" } },
-  { id: "leet", name: "1337", about: "A real-looking read-out: 1337[1337%] in the game's digits, bar full.", line: { nums: "1337[1337%]" }, bar: { full: true } },
+  { id: "empty", name: "Empty gauge", about: "Looks like 0 EXP: the game's own empty gauge.", bar: {} },
+  { id: "blank", name: "Missing bar", about: "The bare panel, as if the EXP gauge was never there.", bar: { plain: true } },
+  { id: "over-9000", name: "Over 9000", about: "A full bar that says OVER 9000!", bar: { full: true, text: "OVER 9000!" } },
+  { id: "leet", name: "1337", about: "A full bar that says 1337%.", bar: { full: true, text: "1337%" } },
   { id: "who-needs-exp", name: "Who needs EXP", about: "WHO NEEDS EXP? on the empty gauge.", bar: { text: "WHO NEEDS EXP?" } },
   { id: "percent-percent", name: "Percent percent", about: "PERCENT PERCENT? for when the % is all you look at.", bar: { text: "PERCENT PERCENT?" } },
   { id: "one-more-mob", name: "One more mob", about: "JUST ONE MORE MOB over a bar that is nearly full, for ever.", bar: { full: 0.97, text: "JUST ONE MORE MOB" } },
@@ -69,7 +61,7 @@ export const TEMPLATES = [
   { id: "six-seven", name: "Level 6, 7?", about: "A Slime lost count somewhere around six, seven.", bar: { sprite: { key: "slime", sx: 3, sy: 19, sw: 30, sh: 14 }, text: "LVL 6... 7?" } },
   { id: "scroll-boom", name: "10% boom", about: "A scroll that failed, as they do.", bar: { sprite: { key: "scroll", sx: 1, sy: 3, sw: 28, sh: 14 }, text: "10%... BOOM" } },
   { id: "zakum-later", name: "Zakum later", about: "The Zakum Helmet will have to wait.", bar: { sprite: { key: "zakum", sx: 4, sy: 11, sw: 28, sh: 14 }, text: "ZAKUM? LATER." } },
-  { id: "sell-exp", name: "Free Market", about: "Free Market listing: S> EXP, 1 meso.", line: { text: "S> EXP" }, bar: { text: "S> EXP 1 MESO" } },
+  { id: "sell-exp", name: "Free Market", about: "Free Market listing: S> EXP, 1 meso.", bar: { text: "S> EXP 1 MESO" } },
   { id: "stumped", name: "Stumped", about: "The Stump has no idea either.", bar: { sprite: { key: "stump", sx: 16, sy: 6, sw: 28, sh: 14 }, text: "EXP? STUMPED." } },
   { id: "stop-staring", name: "Stop staring", about: "The Evil Eye caught you checking.", bar: { sprite: { key: "eye", sx: 18, sy: 10, sw: 30, sh: 14 }, text: "STOP STARING" } },
   { id: "saw-nothing", name: "Saw nothing", about: "Three tired eyes, none on the bar.", bar: { sprite: { key: "octo", sx: 2, sy: 20, sw: 30, sh: 14 }, text: "SAW NOTHING" } },
@@ -79,8 +71,8 @@ export const TEMPLATES = [
   { id: "go-to-bed", name: "Go to bed", about: "A Return Scroll with good advice.", bar: { sprite: { key: "home", sx: 3, sy: 5, sw: 26, sh: 14 }, text: "GO TO BED" } },
   { id: "dry-as-perion", name: "Dry as Perion", about: "For the long stretches with nothing to show.", bar: { text: "DRY AS PERION" } },
   { id: "mom-said-no", name: "Mom said no", about: "Mushmom has taken the percentage away.", bar: { sprite: { key: "mom", sx: 24, sy: 53, sw: 30, sh: 14 }, text: "MOM SAID NO" } },
-  { id: "ding-eta", name: "Ding ETA", about: "A realistic estimate for the next level.", line: { text: "SOON" }, bar: { text: "DING ETA: 2031" } },
-  { id: "almost-there", name: "Almost there", about: "99.99%, as it has been since May.", line: { text: "ANY DAY NOW" }, bar: { full: 0.99, text: "99.99% SINCE MAY" } },
+  { id: "ding-eta", name: "Ding ETA", about: "A realistic estimate for the next level.", bar: { text: "DING ETA: 2031" } },
+  { id: "almost-there", name: "Almost there", about: "99.99%, as it has been since May.", bar: { full: 0.99, text: "99.99% SINCE MAY" } },
   { id: "lock-in", name: "Lock in", about: "A Blue Slime, fully locked in. Probably.", bar: { sprite: { key: "blue", sx: 5, sy: 20, sw: 30, sh: 14 }, text: "LOCK IN." } },
 ];
 export const templateById = (id) => TEMPLATES.find((t) => t.id === id) ?? null;
@@ -103,27 +95,22 @@ function letters(px, s, x, y) {
 }
 const numsWidth = (s) => [...s].reduce((w, c) => w + NUM[c][1] - 1, 1);
 
-/** Draws one template over the rects of a cover. images: { key of ASSETS: loaded picture }; a missing picture is left out.
- *  Returns false for an unknown id. */
+/** Draws one template over the gauge of a cover (rects of coverRects(); the number line is not part of a ready-made cover).
+ *  images: { key of ASSETS: loaded picture }; a missing picture is left out. Returns false for an unknown id. */
 export function drawTemplate(ctx, id, rects, u, images = {}) {
   const tpl = templateById(id);
   if (!tpl) return false;
   for (const r of rects) {
+    if (r.type !== "bar") continue;
     const x0 = Math.round(r.x), y0 = Math.round(r.y), rw = Math.round(r.x + r.w) - x0, rh = Math.round(r.y + r.h) - y0;
-    const k = coverScale(u, r.type === "bar" ? r : { w: Infinity, h: r.h * 16 / 11 });
-    const W = Math.ceil(rw / k), H = Math.ceil(rh / k);
+    const k = coverScale(u, r), W = Math.ceil(rw / k), H = Math.ceil(rh / k);
     ctx.save();
     ctx.beginPath(); ctx.rect(x0, y0, rw, rh); ctx.clip();
     ctx.imageSmoothingEnabled = false;
     const px = (color, x, y, w, h) => { ctx.fillStyle = color; ctx.fillRect(x0 + x * k, y0 + y * k, w * k, h * k); };
     const blit = (im, sx, sy, sw, sh, dx, dy, dw = sw, dh = sh) => ctx.drawImage(im, sx, sy, sw, sh, x0 + dx * k, y0 + dy * k, dw * k, dh * k);
-    const panel = () => { for (let i = 0; i < H; i++) px(PANEL[Math.min(PANEL.length - 1, Math.floor(i * 11 / H))], 0, i, W, 1); };
-    if (r.type === "line" || tpl.bar.plain) {
-      panel();
-      const line = r.type === "line" ? tpl.line : null, y = Math.floor((H - 7) / 2);
-      if (line?.text && textWidth(line.text) + 2 <= W) letters(px, line.text, Math.floor((W - textWidth(line.text)) / 2), y);
-      if (line?.nums && images.nums && numsWidth(line.nums) <= W) drawNumbers(blit, images.nums, line.nums, 1, y - 1);
-    } else {
+    if (tpl.bar.plain) px(UNDER, 0, 0, W, H);
+    else {
       gauge(px, blit, images, W, H, tpl.bar.full === true ? 1 : tpl.bar.full ?? 0);
       const { sprite, text } = tpl.bar, tw = text ? textWidth(text) : 0;
       const art = sprite && images[sprite.key] && sprite.sw + tw + 8 <= W ? sprite : null;
@@ -137,14 +124,10 @@ export function drawTemplate(ctx, id, rects, u, images = {}) {
   return true;
 }
 
-function drawNumbers(blit, atlas, s, x, y) {
-  let at = x;
-  for (const c of s) { const g = NUM[c]; if (g) { blit(atlas, g[0], 0, g[1], 9, at, y); at += g[1] - 1; } }
-}
-
 function gauge(px, blit, images, W, H, full) {
-  px(TROUGH, 0, 0, W, H);
   const f = images.frame, top = Math.max(0, Math.floor((H - 16) / 2)), h = Math.min(16, H);
+  px(UNDER, 0, 0, W, H);
+  px(TROUGH, 1, top + 1, W - 2, h - 2);
   if (f) { blit(f, 0, 0, 4, 16, 0, top, 4, h); blit(f, 4, 0, f.width - 8, 16, 4, top, W - 8, h); blit(f, f.width - 4, 0, 4, 16, W - 4, top, 4, h); }
   if (full && images.fill) blit(images.fill, 0, 0, images.fill.width, images.fill.height, 1, top + 1, Math.round((W - 2) * full), h - 2);
 }

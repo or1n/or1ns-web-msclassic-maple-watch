@@ -3,6 +3,8 @@ import { html, nothing, ref } from "/shared/js/view.mjs";
 import { TEMPLATES, drawTemplate } from "./exp-covers.mjs";
 import { coverRects, templatePictures } from "../overlay-static.mjs";
 import { formatClock } from "/shared/js/clock-format.mjs";
+import { tilePicker } from "/shared/js/tile-picker.mjs";
+import { nudgePad } from "/shared/js/nudge-pad.mjs";
 import { CLOCK_SOURCES, CLOCK_FORMATS, COVER_FILLS, COVER_IMAGE_MAX } from "/formulas/overlay-v4.mjs";
 
 // a wide time: the layout estimates the box from the number of characters
@@ -10,7 +12,7 @@ const WIDE = { y: 2026, mo: 9, d: 30, wd: 3, h: 22, mi: 48, s: 48 };
 export const clockSample = (c) => (c.source === "session" ? "10:00:00" : formatClock(WIDE, c)).slice(0, 80);
 const SOURCE_NAME = { local: "This computer's time", utc: "UTC", session: "Session timer" };
 const FORMAT_NAME = { time: "Time", date: "Date and time", weekday: "Weekday and time", custom: "Own pattern" };
-const FILL_NAME = { game: "Empty game bar", template: "Ready-made cover", image: "A picture", text: "Own text" };
+const FILL_NAME = { template: "Ready-made cover", image: "A picture", text: "Own text" };
 
 const select = (label, value, list, names, set) => html`<label class="field">${label}<select class="select" @change=${(e) => set(e.target.value)}>${list.map((v) => html`<option value=${v} ?selected=${v === value}>${names[v]}</option>`)}</select></label>`;
 const check = (label, on, set, hint = "") => html`<label class="opt" title=${hint}><input type="checkbox" .checked=${on} @change=${(e) => set(e.target.checked)}> ${label}</label>`;
@@ -41,33 +43,23 @@ async function smallPng(file) {
   throw new Error("The picture cannot be made small enough.");
 }
 
-// each choice is drawn by the same code that draws it over the game, at 2 screen px per game px
-const PREVIEW = { x: 0.076, y: 0.004, unit: 0.002, split: 20 };
-function preview(id) {
-  return ref((el) => {
-    if (!el) return;
-    const cv = /** @type {HTMLCanvasElement} */ (el);
-    const paint = () => {
-      const g = cv.getContext("2d"); g.clearRect(0, 0, cv.width, cv.height);
-      drawTemplate(g, id, coverRects({ bar: true, number: true, percent: true }, 1000, 1000, PREVIEW), 2, templatePictures(paint));
-    };
-    paint();
-  });
+// each choice is drawn by the same code that draws it over the game, at 2 screen px per game px: the gauge only, 117 x 16
+const PREVIEW = { x: 0.076, y: 0.004, unit: 0.002, split: 20 }, TILE = { w: 234, h: 32 };
+function paint(id, cv) {
+  const again = () => paint(id, cv), g = cv.getContext("2d"), [r] = coverRects({ bar: true }, 1000, 1000, PREVIEW);
+  g.clearRect(0, 0, cv.width, cv.height);
+  drawTemplate(g, id, [{ ...r, x: 0, y: 0 }], 2, templatePictures(again));
 }
-const templates = (chosen, set) => html`<div class="ui-pick-grid ui-pick-grid--wide" role="group" aria-label="Ready-made covers">${TEMPLATES.map((t) => html`<button type="button" class="ui-pick" title=${t.about} aria-pressed=${String(t.id === chosen)} @click=${() => set({ template: t.id })}><canvas width="240" height="62" aria-hidden="true" ${preview(t.id)}></canvas><span class="ui-pick__name">${t.name}</span></button>`)}</div>`;
+const templates = (chosen, set) => tilePicker({ label: "Ready-made covers", all: "All covers", chosen, items: TEMPLATES.map((t) => ({ id: t.id, name: t.name, title: t.about })), onPick: (template) => set({ template }), paint, width: TILE.w, height: TILE.h });
 
 export function coverBasic(k, toast) {
   const c = k.el().cover, set = (patch) => k.edit("cover", (e) => { Object.assign(e.cover, patch); });
   const upload = async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; try { set({ image: await smallPng(f), fill: "image" }); toast("Picture added", { tone: "ok" }); } catch (err) { toast(err.message, { tone: "warn" }); } };
   return html`<p class="note" role="status">${c.at ? "Placed on the EXP the reader found. It follows the game window." : "Not placed yet: share the game window once with EXP visible, and the cover moves onto it."}</p>
-    ${check("Hide the EXP number", c.number, (number) => set({ number }))}${check("Hide the percentage", c.percent, (percent) => set({ percent }))}${check("Hide the EXP gauge", c.bar, (bar) => set({ bar }))}
+    <div class="ui-checks ui-checks--3" role="group" aria-label="What is hidden">${check("EXP number", c.number, (number) => set({ number }))}${check("Percentage", c.percent, (percent) => set({ percent }))}${check("EXP gauge", c.bar, (bar) => set({ bar }))}</div>
     ${select("Cover with", c.fill, COVER_FILLS, FILL_NAME, (fill) => set({ fill }))}
     ${c.fill === "template" ? templates(c.template, set) : nothing}
     ${c.fill === "image" ? html`<label class="field">Picture (stays on this computer)<input class="input" type="file" accept="image/png,image/jpeg,image/gif" @change=${upload}></label>${c.image ? html`<button type="button" class="btn btn--sm" @click=${() => set({ image: "" })}>Remove the picture</button>` : nothing}` : nothing}
-    ${c.fill === "text" ? html`${k.txt("Text", "parts.text.str", 40)}${k.col("Colour", "parts.text.color")}` : nothing}`;
-}
-export function coverAdvanced(k) {
-  const c = k.el().cover;
-  return html`<div class="ui-fieldgrid ui-fieldgrid--3">${k.num("Nudge across", "cover.nx", -200, 200, 1, "game px")}${k.num("Nudge down", "cover.ny", -200, 200, 1, "game px")}</div>
-    ${check("Keep the overlay out of screen captures", c.excludeCapture, (excludeCapture) => k.edit("cover", (e) => { e.cover.excludeCapture = excludeCapture; }), "So the EXP stays readable when a whole screen is shared. Streams and screenshots then do not show MWatch's elements either.")}`;
+    ${c.fill === "text" ? html`${k.txt("Text", "parts.text.str", 40)}${k.col("Colour", "parts.text.color")}` : nothing}
+    ${nudgePad({ label: "Nudge", x: c.nx, y: c.ny, unit: "game px", onChange: (nx, ny) => set({ nx, ny }) })}`;
 }

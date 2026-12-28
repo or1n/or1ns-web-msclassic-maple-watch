@@ -20,7 +20,7 @@ import { partItems, movePart, isPartItem } from "/maple-watch/js/element-drag.mj
 import { fxBasic, fxAdvanced } from "/maple-watch/js/element-fx.mjs";
 import { shareCard } from "/maple-watch/js/share-cta.mjs";
 import { showCard, buffsToggle } from "/maple-watch/js/panel-props.mjs";
-import { clockBasic, coverBasic, coverAdvanced } from "/maple-watch/js/element-static.mjs";
+import { clockBasic, coverBasic } from "/maple-watch/js/element-static.mjs";
 import { styleCard, textCard, barsCard, buffsCard } from "/maple-watch/js/vitals-look-editor.mjs";
 
 /** @param {{ store: any, ui: any, deps: any, wide: () => boolean, pictureMs: () => number, values: (pick?: number) => any, grab: () => any, toast: Function, sections: any, redraw: () => void, buffs: () => { id: number, name: string }[], profiles?: any, keeper: { node: (id: string) => HTMLElement | null } }} c @param {"alert" | "panel"} kind */
@@ -111,20 +111,21 @@ export function createElementsTab(c, kind) {
       fx: card("fx", "Effects", fxBasic(k), fxAdvanced(k), "Glow, outline and animation of the whole alert."),
     };
   }
+  /** For the whole overlay, not only the EXP cover: MWatch's windows are left out of screen captures. */
+  const captureToggle = () => html`<label class="opt" title="So the EXP stays readable when a whole screen is shared. Streams and screenshots then do not show MWatch's elements either."><input type="checkbox" .checked=${!!store.doc.excludeCapture} @change=${(ev) => store.mutate("Screen captures", (d) => { d.excludeCapture = ev.target.checked; })}> Keep the overlay out of screen captures</label>`;
   /** Hides the game's own EXP bar and numbers: a display setting, so it sits with the panel and not with the alerts. */
   function expCard(card) {
     const shown = covers().filter((e) => e.on);
     const toggle = (ev) => { let ok = true; store.mutate("Hide the EXP", (d) => { ok = setExpHidden(d, ev.target.checked); }); if (!ok) c.toast("The list is full (64 elements)", { tone: "warn" }); };
     return card("expcover", "Hide the game's EXP", html`<label class="opt"><input type="checkbox" .checked=${!!shown.length} @change=${toggle}> Cover the EXP on the game screen</label>
-      ${shown.length ? shown.map((e) => html`<div class="ui-stack">${coverBasic(elementKit(store, e.id), c.toast)}</div>`) : html`<p class="note">Puts a cover over the game's EXP bar, number and percentage, so you do not see your EXP while you play.</p>`}`,
-      shown.length ? html`${shown.map((e) => coverAdvanced(elementKit(store, e.id)))}` : nothing);
+      ${shown.length ? shown.map((e) => html`<div class="ui-stack">${coverBasic(elementKit(store, e.id), c.toast)}</div>`) : html`<p class="note">Puts a cover over the game's EXP bar, number and percentage, so you do not see your EXP while you play.</p>`}`);
   }
   // ---- the Vitals tab: what it shows and where | preview and style | text, bars, buffs ----
   function vitalsView() {
     const e = cur(); if (!e) return html`<p class="note" role="status">Preparing the Vitals panel...</p>`;
     const k = elementKit(store, e.id), card = cardsFor();
     return html`<div class="ui-cols ui-cols--studio">
-      <div class="ui-cols__a">${card("content", "Show on screen", showCard(k))}${card("place", "Place", placeBasic(k))}${expCard(card)}${c.profiles("vitals")}</div>
+      <div class="ui-cols__a">${card("content", "Show on screen", html`${showCard(k)}${captureToggle()}`)}${card("place", "Place", placeBasic(k))}${expCard(card)}${c.profiles("vitals")}</div>
       <div class="ui-cols__main"><div class="ui-stagewrap" data-cta="bottom">${canvasHost}${shareCard(c.deps, ui, c.redraw)}</div>
         <div class="row ui-listhead">${history()}<span class="note">Drag the panel to move it.</span></div>${card("barlook", "Style", styleCard(k))}</div>
       <div class="ui-cols__b">${card("text", "Name, value, percent", textCard(k))}${card("bars", "Bars and spacing", barsCard(k))}${card("buffs", "Buffs", html`${buffsToggle(k)}${e.show?.buffs && e.on ? buffsCard(k) : nothing}`)}</div></div>`;
