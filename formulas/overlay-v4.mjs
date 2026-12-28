@@ -95,7 +95,7 @@ export function normalizeCover(c) {
   return {
     bar: bool(i.bar, true), number: bool(i.number, true), percent: bool(i.percent, true), fill: pick(i.fill, COVER_FILLS, "game"), template: typeof i.template === "string" && /^[a-z0-9-]{1,24}$/.test(i.template) ? i.template : "empty", image, excludeCapture: bool(i.excludeCapture, true),
     nx: int(i.nx, -200, 200, 0), ny: int(i.ny, -200, 200, 0),
-    at: at && Number(at.unit) > 0 ? { x: num(at.x, 0, 1, 0), y: num(at.y, 0, 1, 0), unit: num(at.unit, 0.0002, 0.05, 1 / 768), split: int(at.split, 0, 120, 20) } : null,
+    at: at && Number(at.unit) > 0 ? { x: num(at.x, 0, 1, 0), y: num(at.y, 0, 1, 0), unit: num(at.unit, 0.0002, 0.05, 1 / 768), split: int(at.split, 0, 120, 20), ...(at.main === true ? { main: true } : {}) } : null,
   };
 }
 

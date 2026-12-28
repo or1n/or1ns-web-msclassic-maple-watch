@@ -95,7 +95,7 @@ export function mountOverlayTab(root, deps) {
   /** The EXP cover follows the number the reader finds: moved only when it is off by more than a game px. */
   function followExp() {
     const a = deps.expAnchor?.(); if (!a) return;
-    const near = (p) => p && Math.abs(p.x - a.x) < a.unit && Math.abs(p.y - a.y) < a.unit && Math.abs(p.unit - a.unit) < a.unit / 100 && Math.abs(p.split - a.split) < 2;
+    const near = (p) => p && Math.abs(p.x - a.x) < a.unit && Math.abs(p.y - a.y) < a.unit && Math.abs(p.unit - a.unit) < a.unit / 100 && Math.abs(p.split - a.split) < 2 && !!p.main === !!a.main;
     const off = store.doc.elements.filter((e) => e.kind === "cover" && !near(e.cover.at)).map((e) => e.id);
     if (off.length) store.mutate("Place EXP cover", (d) => { for (const e of d.elements) if (off.includes(e.id)) e.cover.at = a; });
   }

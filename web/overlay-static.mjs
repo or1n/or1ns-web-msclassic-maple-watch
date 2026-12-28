@@ -10,8 +10,9 @@ export function clockText(clock, values = {}) {
   return formatClock(timeParts(new Date(values.now ?? Date.now()), c.source === "utc"), c);
 }
 
-// The classic status bar in game px, measured from the number's top-left (the reader finds the number): the EXP gauge below it and the text line.
-export const GAUGE = { dx: -37, dy: 12, w: 117, h: 16 }, LINE = { dy: -2, h: 11 };
+// The classic status bar (GAUGE) and the newer bottom bar (MAIN_GAUGE, at.main) in game px, measured from the number's top-left
+// (the reader finds the number): the EXP gauge below it and the text line.
+export const GAUGE = { dx: -37, dy: 12, w: 117, h: 16 }, MAIN_GAUGE = { dx: -25, dy: 11, w: 116, h: 16 }, LINE = { dy: -2, h: 11 };
 // the bar behind the text line: the game's own canvas_backgrnd1 over backgrnd, one colour a game px from the top of the panel
 export const PANEL = ["#5f686d", "#5b6369", "#575f65", "#545b62", "#50585e", "#4c545a", "#485157", "#454d53", "#414a4f", "#3f474d", "#3c454a", "#394247", "#363f45", "#343d43", "#323b40", "#31393e"];
 export const PANEL_TOP = 3, TROUGH = "#cccccc";   // the text line starts 3 rows into the panel; the empty gauge is canvas_gaugeBack
@@ -20,10 +21,10 @@ export const SAMPLE_AT = { x: 0.6, y: 0.93, unit: 1 / 768, split: 20 };
 /** The rectangles a cover hides, in px of a W x H window: [{ type: "line" | "bar", x, y, w, h }]; empty without a position. */
 export function coverRects(cover, W, H, at = cover?.at) {
   if (!cover || !at) return [];
-  const u = at.unit * H, x0 = at.x * W + (cover.nx ?? 0) * u, y0 = at.y * H + (cover.ny ?? 0) * u, right = x0 + (GAUGE.dx + GAUGE.w) * u, mid = x0 + at.split * u, out = [];
+  const G = at.main ? MAIN_GAUGE : GAUGE, u = at.unit * H, x0 = at.x * W + (cover.nx ?? 0) * u, y0 = at.y * H + (cover.ny ?? 0) * u, right = x0 + (G.dx + G.w) * u, mid = x0 + at.split * u, out = [];
   const line = (a, b) => out.push({ type: "line", x: a, y: y0 + LINE.dy * u, w: Math.max(0, b - a), h: LINE.h * u });
   if (cover.number && cover.percent) line(x0 - u, right); else if (cover.number) line(x0 - u, mid); else if (cover.percent) line(mid, right);
-  if (cover.bar) out.push({ type: "bar", x: x0 + GAUGE.dx * u, y: y0 + GAUGE.dy * u, w: GAUGE.w * u, h: GAUGE.h * u });
+  if (cover.bar) out.push({ type: "bar", x: x0 + G.dx * u, y: y0 + G.dy * u, w: G.w * u, h: G.h * u });
   return out;
 }
 export function boundsOf(rects) {

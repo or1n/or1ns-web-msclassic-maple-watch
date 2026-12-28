@@ -1,9 +1,8 @@
-// Maple Watch reader: settings, sounds and capture (split from buff-reader.mjs).
+// Maple Watch reader: settings, sounds and capture (split from buff-reader.mjs). Buffs are known from the game's own pictures only.
 import { appOwns, sendToApp } from "/maple-watch/js/output.mjs";
 import { initShell } from "/shared/js/shell.mjs";
 import { html, fresh } from "/shared/js/view.mjs";
 import { enableCollapse } from "/shared/js/collapse.mjs";
-import { postJson } from "./br-record.mjs";
 import { toast } from "/shared/js/feedback.mjs";
 import { pos, set_pos } from "./br-match.mjs";
 import { clearAlert, drawBuffs, openSet, voices } from "./br-ui.mjs";
@@ -69,7 +68,7 @@ export function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.presets) && s.presets.length) return s; } catch {}
   let old = null; try { old = JSON.parse(localStorage.getItem(OLD)); } catch {}
   const src = old?.presets?.[0]?.buffs ?? old?.buffs ?? [{ name: "Claw Booster" }, { name: "Haste" }, { name: "Warrior Potion" }];
-  const p = { id: "p" + Date.now(), name: "Default", level: "", job: "", buffs: src.map((b) => ({ name: b.name, ref: b.ref || null, icon: b.icon || null, src: b.src || "manual", countAt: COUNT_DEFAULT })) };
+  const p = { id: "p" + Date.now(), name: "Default", level: "", job: "", buffs: src.map((b) => ({ name: b.name, icon: b.icon || null, src: b.src || "manual", countAt: COUNT_DEFAULT })) };
   return { presets: [p], active: p.id };
 }
 export let state = load();
@@ -83,6 +82,16 @@ export const save = () => {
 };
 export const preset = () => state.presets.find((p) => p.id === state.active) || state.presets[0];
 state.active = preset().id;
+export async function postJson(url, body) { try { const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); return r.ok ? r.json() : null; } catch { return null; } }
+// old saved picture addresses go through the hub, which answers with the game extract
+const ownSrc = (icon) => (/^https?:\/\/(?:www\.)?(?:meowdb\.com|cdn\.meowdb\.com|maplestory\.io)\//.test(String(icon || "")) ? "/api/icon?src=" + encodeURIComponent(icon) : icon);
+for (const p of state.presets) for (const b of p.buffs) if (b.icon) { const f = ownSrc(b.icon); if (f !== b.icon) { b.icon = f; save(); } }
+/** A buff's hotkey and alert settings; each sound, voice and picture alert can be on or off per buff, sound "none" = silent. */
+export const cfgOf = (b) => ({
+  key: b?.hotkey || "", stop: b?.alertStop ?? 0,
+  sound: b?.soundOn !== false, voice: b?.voiceOn ?? false, visual: b?.visualOn !== false,
+  tone: b?.sound || soundSel.value || "chime", voiceName: b?.voiceName || "", pitch: b?.pitch ?? 1, rate: b?.rate ?? 1,
+});
 
 // ---- sounds and speech ----
 export const soundSel = $("sound");
@@ -130,10 +139,8 @@ export async function readFrames(track) {
 export function SRC() { return FR || video; }
 export function SW() { return FR ? FR.displayWidth : video.videoWidth; }
 export function SH() { return FR ? FR.displayHeight : video.videoHeight; }
-const grab = document.createElement("canvas");
-const gctx = grab.getContext("2d", { willReadFrequently: true });
 export const prev = $("preview"), pctx = prev.getContext("2d");
-export let stream = null, loop = null, frameGrey = null, frameW = 0, frameH = 0;
+export let stream = null, loop = null;
 
 // Real icon size on screen (it grows with the game resolution). The area is scaled so one icon is always ICON pixels for matching.
 const ICONPX_KEY = "msc.mwatch.iconPx.v1";
@@ -143,46 +150,11 @@ export function setIconPx(px) {
   const el = document.getElementById("iconPx"); if (el) /** @type {any} */ (el).value = ICON_PX;
   if (typeof pos !== "undefined") { set_pos({}); }
 }
-// The game can run at any resolution (800x600 up to 3840x2160, windowed or full screen), so icon size is never assumed:
-// when the learned icons are not found, every size from 16 to 72 px is tried and the best match wins (normalised
-// cross-correlation compares the pattern of light and dark, so the exact pixels and brightness do not matter).
-export function takeArea(quiet = false) {
-  const vw = SW(), vh = SH(); if (!vw || !vh) return false;
-  const x0 = Math.round(AREA.x * vw), y0 = Math.round(AREA.y * vh), sw = Math.round(AREA.w * vw), sh = Math.round(AREA.h * vh);
-  const k = ICON / ICON_PX, w = Math.max(ICON, Math.round(sw * k)), h = Math.max(ICON, Math.round(sh * k));
-  grab.width = w; grab.height = h; gctx.drawImage(SRC(), x0, y0, sw, sh, 0, 0, w, h);
-  const d = gctx.getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
-  for (let i = 0; i < w * h; i++) g[i] = .3 * d[i * 4] + .59 * d[i * 4 + 1] + .11 * d[i * 4 + 2];
-  frameGrey = g; frameW = w; frameH = h;
-  if (quiet) return true;
-  if (prev.width !== w || prev.height !== h) { prev.width = w; prev.height = h; }
-  pctx.drawImage(grab, 0, 0);
-  return true;
-}
-// From a point inside an icon, walk out to the dark outline on each side; returns its centre and size, or null if none is clear.
-export function outlineBox(cx, cy) {
-  const dark = (x, y) => frameGrey[y * frameW + x] < 45, lim = ICON * 3;
-  const walk = (dx, dy) => { for (let n = 2; n < lim; n++) { const x = cx + dx * n, y = cy + dy * n; if (x < 0 || y < 0 || x >= frameW || y >= frameH) return null; if (dark(x, y)) return n; } return null; };
-  const l = walk(-1, 0), r = walk(1, 0), u = walk(0, -1), d = walk(0, 1);
-  if (l == null || r == null || u == null || d == null) return null;
-  const w = l + r + 1, h = u + d + 1; if (Math.abs(w - h) > Math.max(3, w * .2)) return null;
-  return { cx: Math.round(cx + (r - l) / 2), cy: Math.round(cy + (d - u) / 2), size: Math.round((w + h) / 2) };
-}
-export function patchAt(x, y) { const p = new Float32Array(ICON * ICON); for (let j = 0; j < ICON; j++) for (let i = 0; i < ICON; i++) p[j * ICON + i] = frameGrey[(y + j) * frameW + x + i]; return p; }
-export function ncc(a, b) {
-  const n = a.length; let ma = 0, mb = 0; for (let i = 0; i < n; i++) { ma += a[i]; mb += b[i]; } ma /= n; mb /= n;
-  let num = 0, da = 0, db = 0; for (let i = 0; i < n; i++) { const x = a[i] - ma, y = b[i] - mb; num += x * y; da += x * x; db += y * y; }
-  return da && db ? num / Math.sqrt(da * db) : 0;
-}
-// coarse-to-fine: every 3rd pixel first, then the best spot pixel by pixel (about 9x less work than a full scan)
 // an icon that is not up is searched for at most every 3 s, not every second
 export const lastSearch = {};
 
-// The seconds shown under a buff icon: the strip just below it, read by the browser's text recogniser (digits only).
-
 export const set_loop = (v) => { loop = v; };
 export const set_stream = (v) => { stream = v; };
-export const set_frameGrey = (v) => { frameGrey = v; };
 export const set_FR = (v) => { FR = v; };
 export const set_useProc = (v) => { useProc = v; };
 export const set_frozenShown = (v) => { frozenShown = v; };

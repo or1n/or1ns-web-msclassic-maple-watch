@@ -12,10 +12,9 @@ import { loadSkillBuild, skillBuildView, bindSkillBuild, fitLevels, buffSeconds 
 import { openSection } from "/shared/js/collapse.mjs";
 import { toast } from "/shared/js/feedback.mjs";
 import { appOwns, sendToApp, setApps, onOwner, speechMs } from "/maple-watch/js/output.mjs";
-import { $, COUNT_CHOICES, COUNT_DEFAULT, LABEL, REPEAT_KEY, SH, SOUNDS, SW, TICK, banner, endAlert, frameCount, frozenShown, lastSearch, nagFn, nags, play, playChosen, playTone, preset, save, state, stopNags, stops, stream, useProc } from "./br-core.mjs";
-import { armBase, armPoll, armRecording, beginRecording, cfgOf, disarm, discardReview, dropRecording, postJson, rec, recTimer, review, set_rec, stopRecording } from "./br-record.mjs";
+import { $, COUNT_CHOICES, COUNT_DEFAULT, LABEL, REPEAT_KEY, SH, SOUNDS, SW, TICK, banner, cfgOf, postJson, endAlert, frameCount, frozenShown, lastSearch, nagFn, nags, play, playChosen, playTone, preset, save, state, stopNags, stops, stream, useProc } from "./br-core.mjs";
 import { PEND, TRK, known, lastK, lastSize, perf } from "./br-match2.mjs";
-import { CDT, CLOCK, DIG, capImg, slotW, statusOf, leftOf } from "./br-digits.mjs";
+import { CDT, CLOCK, capImg, statusOf, leftOf } from "./br-digits.mjs";
 import { drawCands, durTable, fmtDur, realDur } from "./br-events.mjs";
 import { best, pos as posNow, seenAt, set_lastSec, set_pos, set_upSince, set_was, was } from "./br-match.mjs";
 import { buffAlertsOn } from "/maple-watch/js/parse-rate-store.mjs";
@@ -39,8 +38,8 @@ async function popOut() {
   pip.addEventListener("pagehide", () => { pip = null; });
   renderPip();
 }
-/** A buff picture: a recorded crop is a data address (shown as is); any other address goes through the shared itemIcon(). */
-const buffPic = (src, size) => (!src ? html`<span></span>` : String(src).startsWith("data:image/") ? html`<img src=${src} alt="">` : itemIcon({ icon: src }, { size, eager: true }));   // a few pictures in a card that may be hidden: lazy ones would never load
+/** A buff picture from the game files, through the shared itemIcon(). */
+const buffPic = (src, size) => (!src ? html`<span></span>` : itemIcon({ icon: src }, { size, eager: true }));   // a few pictures in a card that may be hidden: lazy ones would never load
 export function renderPip() {
   if (!pip) return;
   const p = preset();
@@ -57,23 +56,17 @@ function showPerf() {
   const el = $("perf"); if (!el) return;
   if (!stream) { draw(nothing, el); return; }
   const now = performance.now(), secs = (now - perf.at) / 1000, fps = (frameCount - perf.frames0) / secs, full = perf.looks - perf.skipped;
-  const all = {}; for (const L of Object.values(DIG)) { for (const v of Object.keys(L.min || {})) all["m" + v] = 1; for (const v of Object.keys(L.sec || {})) all["s" + v] = 1; }
-  const d = DIG["*@" + (slotW() || 0)] || {}, miss = []; for (let v = 5; v <= 59; v++) if (!all["s" + v]) miss.push(v);
-  const mins = Object.keys(all).filter((k) => k[0] === "m").map((k) => k.slice(1)).sort().join(", ") || "none";
   const row = (label, ...vals) => html`<div class="perf-row"><b>${label}</b><span>${vals.filter(Boolean).map((v, i) => html`${i ? html`<i> · </i>` : nothing}<span class="perf-v">${v}</span>`)}</span></div>`;
   draw(html`
     ${row("Capture", `${SW()}×${SH()}`, useProc ? `${fps.toFixed(1)} frames a second` : "read from the video (this browser cannot read the capture directly)", frozenShown ? "NO NEW PICTURE: not judging" : "")}
     ${row("Looks", `${(perf.looks / secs).toFixed(1)} a second`, `${perf.looks ? Math.round(perf.skipped / perf.looks * 100) : 0}% skipped (nothing changed)`, `${full ? (perf.ms / full).toFixed(1) : "0"} ms a look`)}
-    ${row("Learning", `${perf.learned || 0} sure matches`, `${perf.cycles || 0} buff cycles recorded from the game`, perf.dropped ? `${perf.dropped} dropped (screen change or wrong length)` : "")}
-    ${row("Digits here", `${Object.keys(d.min || {}).length} minute, ${Object.keys(d.sec || {}).length} second learned on this PC`)}
-    ${row("All sizes", `minutes ${mins}`, `seconds still to see: ${miss.length ? miss.join(", ") : "none, full set"}`)}
     ${row("Game digits", CDT ? "seconds 5 to 59, minutes 1 to 9 (from the game files)" : "loading")}
     ${row("Guards", `${perf.dark || 0} dark looks (map change)`, `${perf.rejected || 0} icon checks that disagreed`, `${perf.fadeHeld || 0} faded copies held`)}`, el);
   Object.assign(perf, { looks: 0, skipped: 0, ms: 0, frames0: frameCount, at: now });
 }
 
-// ---- live link with the MWatch window (through the hub): state goes out on every change, commands come in ----
-let pushPending = false, lastCmd = null;
+// ---- live link with the MWatch window (through the hub): state goes out on every change ----
+let pushPending = false;
 const TAB_ID = Math.random().toString(36).slice(2);   // this tab, so the hub can tell two open Maple Watch tabs apart
 export function pushState() {
   if (pushPending) return; pushPending = true;
@@ -82,10 +75,7 @@ export function pushState() {
     const p = preset();
     const state = {
       tab: TAB_ID, preset: p.name, sharing: !!stream, count: $("count")?.textContent || "",
-      buffs: p.buffs.map((b, i) => ({ i, name: b.name, item: isItemBuff(b), hotkey: cfgOf(b).key, icon: gamePicture(b) || (b.icon && !String(b.icon).startsWith("data:") ? b.icon : ""), slot: was[i] && !b.off ? posNow[i]?.x ?? null : null, learned: !!b.ref, duration: realDur(b), left: was[i] && !b.off ? leftOf(i) : null, cls: was[i] && !b.off ? "on" : statusOf[i]?.cls || "grey",   /* MWatch alerts on anything but "on": a buff not judged yet stays on */ status: statusOf[i]?.text || (b.ref ? "waiting" : "learn it first") })),
-      rec: rec ? { i: rec.i, name: p.buffs[rec.i]?.name, armed: !!rec.armed, secs: rec.t0 ? Math.round((Date.now() - rec.t0) / 1000) : 0, frames: rec.frames.length, session: rec.session || "" } : null,
-      review: review ? { name: review.b.name, frames: review.frames.length, kept: review.frames.filter((f) => f.keep && !f.deleted).length, session: review.session || "" } : null,
-      cfg: (() => { const c = rec ? rec.cfg : cfgOf(p.buffs[0]); return { key: c.key, secs: c.secs, every: c.every, autoStop: false }; })(),
+      buffs: p.buffs.map((b, i) => ({ i, name: b.name, item: isItemBuff(b), hotkey: cfgOf(b).key, icon: gamePicture(b) || (b.icon && !String(b.icon).startsWith("data:") ? b.icon : ""), slot: was[i] && !b.off ? posNow[i]?.x ?? null : null, duration: realDur(b), left: was[i] && !b.off ? leftOf(i) : null, cls: was[i] && !b.off ? "on" : statusOf[i]?.cls || "grey",   /* MWatch alerts on anything but "on": a buff not judged yet stays on */ status: statusOf[i]?.text || "waiting" })),
     };
     postJson("/api/mwatch/state", state);
   }, 60);
@@ -105,31 +95,14 @@ async function checkMWatch() {
   if (btn) btn.hidden = !!bwSeen.ok;
 }
 bgTimer.every(checkMWatch, 5000); checkMWatch();
-// commands and start-key presses arrive at once over Server-Sent Events (the browser reconnects by itself)
-const events = new EventSource("/api/mwatch/events?for=page");
-events.addEventListener("command", (e) => runCommand(JSON.parse(e.data)));
-events.addEventListener("press", (e) => { const p = JSON.parse(e.data); if (rec?.armed && p.id > armBase) beginRecording(); });
+const events = new EventSource("/api/mwatch/events?for=page");   // keeps the hub link open
 events.addEventListener("open", pushState);
-function runCommand(c) {
-  try {
-    if (c.id === lastCmd) return; lastCmd = c.id;
-    if (c.cmd === "stop" || c.cmd === "cancel") { stopRecording(); return; }
-    if (c.cmd === "test") { recast("Test", -1); endAlert(-1); return; }
-    if (c.cmd === "record" && c.i != null) {
-      const b = preset().buffs[c.i];
-      if (!b) return;
-      if (!stream) { banner("Share the MapleStory window first"); return; }
-      if (rec) { banner("Already recording"); return; }
-      discardReview(); armRecording(c.i); drawBuffs();
-    }
-  } catch (err) { console.warn(err); }
-}
 
 // ---- countdown: one tick and one line on screen per second, from the trigger point down to 1 ----
 export function countdownStep(b, secs) {
   const c = cfgOf(b);
   if (c.sound) play(TICK);
-  if (c.visual) postAlert(`${b.name} ${secs}`, b.name, b.full || b.icon || "", c.key);
+  if (c.visual) postAlert(`${b.name} ${secs}`, b.name, b.icon || "", c.key);
 }
 // ---- recast: sound that repeats until the icon is back, banner, speech, overlay alert ----
 // The sound repeats every "repeat" ms; the voice is said fully, then waits its own pause; the overlay stays on the game
@@ -146,7 +119,7 @@ export function recast(name, i) {
   const fire = () => { if (c.sound) playTone(c.tone); };
   nagFn[i] = fire; fire(); nags[i] = bgTimer.every(fire, repeatMs);
   if (c.voice) { const loop = () => { if (!(i in nags)) return; voices[i] = setTimeout(() => { if (i in nags) sayThen(text, c, loop); }, voiceMs); }; voices[i] = 0; sayThen(text, c, loop); }
-  if (c.visual) postAlert(text, name, b?.icon ? proxied(b.icon) : b?.full || "", c.key, true);   // the buff's own base picture, not a recorded frame
+  if (c.visual) postAlert(text, name, b?.icon ? proxied(b.icon) : "", c.key, true);
   if (c.stop > 0) stops[i] = setTimeout(() => endAlert(i), c.stop * 1000);
 }
 // The hub passes the alert to MWatch, with the buff's name, picture and hotkey for {buff}, {icon} and {key}. A failed post only means no overlay this time.
@@ -206,11 +179,10 @@ $("slots").addEventListener("click", (e) => {
 export function drawBuffs() {
   pushState();
   const buffs = preset().buffs;
-  const st = (b, i) => statusOf[i] || { cls: "grey", text: b.off ? "off" : b.ref ? "waiting" : "learn it first" };
-  const ib = (name, label, attrs, cls = "") => html`<button type="button" class=${"ui-ib " + cls} title=${label} aria-label=${label} data-tg=${attrs.tg ?? nothing} data-i=${attrs.i ?? nothing} aria-pressed=${attrs.on == null ? nothing : String(attrs.on)} data-rec=${attrs.rec ?? nothing} data-cast=${attrs.cast ?? nothing} data-test=${attrs.test ?? nothing} data-set=${attrs.set ?? nothing} aria-expanded=${attrs.open == null ? nothing : String(attrs.open)} data-folder=${attrs.folder ?? nothing} data-del=${attrs.del ?? nothing} data-try=${attrs.try ?? nothing}>${uiIcon(name)}</button>`;
-  const row = (b, i) => { const c = cfgOf(b), s1 = st(b, i), pic = b.full || b.icon, why = unusable(b), open = openSet.has(i), recording = rec?.i === i;
-    const recBtn = ib(recording ? "stop" : "film", recording ? (rec.armed ? "Cancel recording" : "Stop recording") : "Record", { rec: i }, recording ? "is-live" : "");
-    const length = realDur(b) ? fmtDur(realDur(b)) : "not recorded";
+  const st = (b, i) => statusOf[i] || { cls: "grey", text: b.off ? "off" : "waiting" };
+  const ib = (name, label, attrs, cls = "") => html`<button type="button" class=${"ui-ib " + cls} title=${label} aria-label=${label} data-tg=${attrs.tg ?? nothing} data-i=${attrs.i ?? nothing} aria-pressed=${attrs.on == null ? nothing : String(attrs.on)} data-cast=${attrs.cast ?? nothing} data-test=${attrs.test ?? nothing} data-set=${attrs.set ?? nothing} aria-expanded=${attrs.open == null ? nothing : String(attrs.open)} data-del=${attrs.del ?? nothing} data-try=${attrs.try ?? nothing}>${uiIcon(name)}</button>`;
+  const row = (b, i) => { const c = cfgOf(b), s1 = st(b, i), pic = b.icon, why = unusable(b), open = openSet.has(i);
+    const length = realDur(b) ? fmtDur(realDur(b)) : "length unknown";
     return html`<li class=${"ui-buffrow" + (b.off ? " is-off" : "") + (open ? " is-open" : "") + (why ? " is-unusable" : "")} title=${why || nothing}>
       <div class="ui-buffrow__top">
         <label class="sw" title="Off: not checked and no alerts"><input type="checkbox" role="switch" data-on=${i} ?checked=${!b.off} aria-label=${"Watch " + b.name}><span></span></label>
@@ -223,16 +195,14 @@ export function drawBuffs() {
         ${ib("sound", "Play the sound when the buff is gone", { tg: "soundOn", i, on: c.sound })}
         ${ib("voice", "Say it out loud", { tg: "voiceOn", i, on: c.voice })}
         ${ib("overlay", "Show the alert over the game (MWatch)", { tg: "visualOn", i, on: c.visual })}
-        ${recording ? recBtn : nothing}
         <small><span class=${"status " + s1.cls} data-status=${i} title=${s1.text}>${s1.text}</span><span title=${b.known ? "Length of the buff (fixed by the game)" : "Length of the buff"}>${length}</span></small>
       </div>${open ? html`<div class="ui-buffrow__more">
         <label title="Countdown before it runs out">${uiIcon("count")}<select data-count=${i} aria-label="Countdown">${COUNT_CHOICES.map((v) => html`<option value=${v} ?selected=${Number(b.countAt ?? COUNT_DEFAULT) === v}>${v ? v + " s" : "off"}</option>`)}</select></label>
         <label title="The alert stops after this long (off: until the buff is back)">${uiIcon("stopAfter")}<select data-f="alertStop" data-i=${i} aria-label="Stop the alert after">${[0, 10, 20, 30, 60, 120, 300].map((v) => html`<option value=${v} ?selected=${c.stop === v}>${v ? v + " s" : "never"}</option>`)}</select></label>
         ${lvlPart(b, i)}
-        <span class="ui-buffrow__acts">${recording ? nothing : recBtn}
+        <span class="ui-buffrow__acts">
           ${ib("cast", "Casted: cast this buff in the game, press this, then click its icon in the watched area", { cast: i })}
-          ${ib("target", "Test icon: find it now, check its frames and what time each one means", { test: i })}
-          ${ib("folder", "Open the recording folder", { folder: i })}
+          ${ib("target", "Test icon: find it now and show the match", { test: i })}
           ${ib("play", "Test alert", { try: i })}
           ${ib("trash", "Remove " + b.name, { del: i }, "ui-ib--danger")}</span>
         <label>Sound <select data-f="sound" data-i=${i}>${TONES().map(([k, l]) => html`<option value=${k} ?selected=${c.tone === k}>${l}</option>`)}</select></label>
@@ -255,7 +225,7 @@ export function resetWatch() {
   stopNags();
   for (const t of Object.values(PEND)) t.dropped = "reset";
   set_was({}); set_lastSec({}); set_upSince({}); set_pos({}); clearMaps(seenAt, best, known, lastK, lastSize, lastSearch, statusOf, CLOCK, TRK, PEND);
-  bgTimer.stop(recTimer); if (armPoll) disarm(); dropRecording(rec); set_rec(null); $("count").textContent = "";
+  $("count").textContent = "";
 }
 /** Removes a buff, with Undo. */
 export function removeBuff(i) {

@@ -25,7 +25,7 @@ The Alerts tab also adds a clock (24 or 12 hour, date or own pattern). The EXP c
 
 ### Alerts
 
-Each alert has its own icon, text, key hint, place, effects and sound. MWatch draws it over the game.
+Each alert has its own icon, text, key hint, place, effects and sound. MWatch draws it over the game. Buffs are found by their pictures and countdown digits from the game, so there is nothing to record or teach.
 
 | Alert | Shows when | Default look |
 | --- | --- | --- |
@@ -51,19 +51,21 @@ Untick what you do not need and the panel shrinks around what is left. Drag it, 
 | Max level | <img src="docs/screenshots/overlay-no-exp.png" width="520" alt="HP, MP and details without EXP"> |
 | Clean bars | <img src="docs/screenshots/overlay-bars-only.png" width="520" alt="Bars without numbers or percentages"> |
 
-<details>
-<summary><b>Style presets (4)</b></summary>
-<br>
+### Style presets
 
 <img src="docs/screenshots/overlay-compact.png" width="440" alt="Compact preset"> <img src="docs/screenshots/overlay-minimal.png" width="440" alt="Minimal preset">
 
 <img src="docs/screenshots/overlay-top-strip.png" width="440" alt="Top strip preset"> <img src="docs/screenshots/overlay-wood.png" width="440" alt="Wood background">
 
-</details>
+### Hide the game's EXP
 
-<details>
-<summary><b>More screenshots (4)</b></summary>
-<br>
+Tick "Cover the EXP on the game screen" on the UI tab to stop seeing your EXP while you play. MWatch draws an empty gauge over the game's EXP bar, number and percentage, on both the classic and the newer bottom bar; the panel can still show your real value, or not. Number, percentage and gauge can be covered one by one, with a ready-made cover, your own picture or text.
+
+<img src="docs/screenshots/cover-ingame.png" width="900" alt="The game with its EXP covered by an empty gauge, the panel above still showing EXP and two buffs">
+
+<img src="docs/screenshots/cover-bar.png" width="610" alt="The bottom bar close up: HP and MP as usual, EXP empty">
+
+### More screenshots
 
 <img src="docs/screenshots/tab-alerts.png" width="900" alt="Alerts tab">
 
@@ -72,8 +74,6 @@ Untick what you do not need and the panel shrinks around what is left. Drag it, 
 <img src="docs/screenshots/tab-ui.png" width="900" alt="UI tab">
 
 <img src="docs/screenshots/mwatch-drawing.png" width="900" alt="The panel as MWatch draws it">
-
-</details>
 
 ## How it is built
 
@@ -104,7 +104,7 @@ Tests: `node --test "msclassic/apps/maple-watch/**/*.test.mjs"`.
 
 A rule can ask MWatch to press a key. This is **off by default**, has its own stop switch, and may be against a game's rules: use it only where they allow it, at your own risk.
 
-Troubleshooting pictures (crops of the watched area saved by the hub) are **off** until you tick the box under "If it lags or misses a buff". Frames dropped in a recording review are moved aside inside the recording folder, not deleted.
+No screen picture is saved: the page reads the shared window in memory only.
 
 ## Related
 

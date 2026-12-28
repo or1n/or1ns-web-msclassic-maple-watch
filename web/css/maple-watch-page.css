@@ -39,18 +39,11 @@ input[type=number] { width:6rem; }
 .grow { flex:1 1 14rem; }
 label { display:grid; gap:.2rem; font-size:.85rem; color:var(--muted); }
 summary { cursor:pointer; font-weight:700; }
-.rv-box { gap:.5rem; }
 dialog.dlg { border:1px solid var(--line); border-radius:12px; background:var(--panel, var(--bg)); color:inherit; padding:1rem 1.2rem; max-width:min(56rem, 94vw); box-shadow:0 12px 40px rgba(0,0,0,.35); }
 dialog.dlg[open] { display:grid; }
 dialog.dlg::backdrop { background:rgba(0,0,0,.45); }
 .dlg-body { display:grid; gap:.6rem; min-width:20rem; }
 .dlg-body label { display:grid; gap:.2rem; }
-.rv-grid { display:flex; flex-wrap:wrap; gap:.35rem; max-height:26rem; overflow:auto; }
-.rv { display:grid; justify-items:center; gap:.1rem; padding:.25rem; border:1px solid var(--line); border-radius:6px; font-size:.72rem; color:var(--muted); cursor:pointer; }
-.rv img { width:48px; height:48px; image-rendering:pixelated; }
-.rv.nomatch { border-color:var(--warn); }
-.rv.off { opacity:.35; }
-.rv b { font-size:.7rem; color:var(--fg); min-height:1em; }
 .buffs { width:100%; border-collapse:collapse; table-layout:fixed; }
 .buffs .status { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums; }
 .tg { padding:.15rem .55rem; border-radius:999px; font-size:.75rem; }
@@ -83,7 +76,6 @@ button.danger:hover { border-color:var(--warn); color:var(--warn); }
 .tabs { display:flex; gap:.25rem; border-bottom:1px solid var(--line); }
 .tabs a { padding:.5rem 1rem; color:var(--muted); text-decoration:none; border-bottom:2px solid transparent; margin-bottom:-1px; }
 .tabs a[aria-current=page] { color:var(--fg); border-color:var(--accent); font-weight:600; }
-.rv-gap { align-self:center; font-size:.72rem; color:var(--warn); padding:0 .3rem; }
 /* wide screens: the share controls and the preset on the left, the buffs beside them, so the page fits without scrolling */
 /* the four cards are blocks of the shared grid (half width each by default, movable): wide, the screen sits left and Preset, Add buffs and
    the buffs stack on the right; narrower than 72rem every card takes the full width, one under the other */

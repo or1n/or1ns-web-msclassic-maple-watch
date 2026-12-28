@@ -1,27 +1,24 @@
 // Maple Watch reader: matching and the watch loop (split from buff-reader.mjs).
-import "./br-record.mjs";
-import { createSessionList } from "./session-pick.mjs";
-import { mapLimited } from "./list-ops.mjs";
+import "./br-core.mjs";
 import { gameLooks, entryOf, templatesOf } from "/maple-watch/js/game-looks.mjs";
 import { $, AREA, SH, SRC, SW, pctx, prev, save } from "./br-core.mjs";
 import { BASE_WIDTH, knownWidth } from "./ui-width.mjs";
 import { COLOR_MIN, set_lastColorDiff } from "./br-match2.mjs";
 
-// ---- monitoring: the icon is followed at its spot; gone only after 3 misses; the time comes from the learned digits ----
+// ---- monitoring: the icon is followed at its spot; gone only after 3 misses; the time comes from the game's digits ----
 // gone: not seen for GONE_MS (long enough to ride out the blinking of the last seconds, short enough to alert at once)
 export const GONE_MS = 0, TICK_MS = 50;   // 20 looks a second, matching the capture; unchanged frames are skipped (see tick)
 export let seenAt = {}, best = {};
 export let was = {}, lastSec = {}, upSince = {}, pos = {};
-// ---- full-resolution matching from the recordings ----
-// Each buff is recognised by its own recorded frames (data/mwatch/recordings/<session>), at the size they really are on
-// screen, in half-resolution grey (fast, still ~32 px per icon). The best matching frame also says how much time is left.
+// ---- full-resolution matching from the game's own pictures ----
+// Each buff is recognised by its icon drawn the way the game draws it (frame, picture, shade), at the size it has on screen.
 export let HALF = 1;   // the watched area is read at full resolution
 export const nat = document.createElement("canvas"), nctx = nat.getContext("2d", { willReadFrequently: true });
 export let NG = null, NW = 0, NH = 0;
 export function takeNative() {
   const vw = SW(), vh = SH(); if (!vw) return false;
   const x0 = Math.round(AREA.x * vw), y0 = Math.round(AREA.y * vh), sw = Math.round(AREA.w * vw), sh = Math.round(AREA.h * vh);
-  // read at the game's own pixel size, so the icons have the size and look they were recorded at: the status bar reader finds out
+  // read at the game's own pixel size, so the icons have the size and look the game draws: the status bar reader finds out
   // which width that is for the current UI size (Default or Ideal), 1366 until it has. Shrunk with averaging (sharp, not smeared).
   const RS = Math.min(1, (knownWidth(vw) ?? BASE_WIDTH) / vw);
   NW = Math.max(1, Math.round(sw * RS)); NH = Math.max(1, Math.round(sh * RS));
@@ -39,54 +36,13 @@ export function takeNative() {
   }
   return true;
 }
-// the folder of a buff: the one it recorded into, else the newest folder named after it
-const SESSIONS = createSessionList(() => fetch("/api/mwatch/sessions").then((r) => r.json()).then((j) => j.sessions || []));
-export const noteSession = (s) => SESSIONS.add(s), forgetSession = (s) => SESSIONS.remove(s);
-export async function sessionOf(b) {
-  // the newest recording of the buff wins, also one followed from the game ("-live"): a skill levelled up lasts longer and shows
-  // looks the older recording never had (Haste level 4: the 2-minute corner). A recording picked by hand (sessionPinned) stays.
-  if (b.session && b.sessionPinned) return b.session;
-  const hit = await SESSIONS.newest(b.name, b.session);
-  if (hit && hit !== b.session) { b.session = hit; save(); } return hit;
-}
-export const TPL = {};   // per buff name: [{ t, left, w, g, m, src }]
-// a buff with no recording is recognised from the game's own looks (frame, picture, shade 0..15); one with a recording keeps using it
-async function gameTemplates(b) {
+export const TPL = {};   // per buff name: [{ t, left, w, g, m }]
+/** The buff's looks from the game files (frame, picture, shade 0..15), or null when the game has no picture of it. */
+export async function loadTemplates(b) {
   const G = await gameLooks(), e = entryOf(G, b); if (!e) return null;
   if (b.gameId !== e.id) { b.gameId = e.id; save(); }
   const t = await templatesOf(G, e, b.liveDur || b.duration); if (t) { b.px = t[0].w; return TPL[b.name] = t; }
   return null;
-}
-export async function loadTemplates(b) {
-  const ses = await sessionOf(b); if (!ses) return gameTemplates(b);
-  const files = (await fetch(`/api/mwatch/frames?session=${encodeURIComponent(ses)}`).then((r) => r.json()).catch(() => ({}))).files || [];
-  const timed = files.map((f) => ({ f, t: Number((f.match(/_(\d+(?:\.\d+)?)s/) || [])[1]) })).filter((x) => Number.isFinite(x.t) && !/_gone|_blink/.test(x.f));
-  if (!timed.length) return gameTemplates(b);
-  const t0 = timed[0].t, tEnd = timed[timed.length - 1].t + 1;
-  // every 5 s, and every second of the last minute (the big seconds show then: one frame per number reads the time exactly)
-  const pick = timed.filter((x, k) => k === 0 || tEnd - x.t <= 61 || Math.round(x.t - t0) % 5 === 0);
-  const out = [];
-  const loaded = await mapLimited(pick, 6, (x) => new Promise((res) => { const im = new Image(); im.onload = () => res([x, im]); im.onerror = () => res(null); im.src = `/api/mwatch/file?session=${encodeURIComponent(ses)}&file=${encodeURIComponent(x.f)}`; }));
-  const imgs = loaded.filter(Boolean);
-  if (!imgs.length) return gameTemplates(b);
-  // a recording can change its box size part way (Pumpkin Pie: 58, 63, then 66 px) while the icon keeps its scale: every frame
-  // is cut to the smallest box, centred, so all frames show the icon at one scale
-  const mW = Math.min(...imgs.map(([, im]) => im.width));
-  for (const [x, img] of imgs) {
-    const w = Math.max(8, Math.round(mW / 4 * HALF)), c = document.createElement("canvas"); c.width = c.height = w;
-    const cx = c.getContext("2d", { willReadFrequently: true }), o = (img.width - mW) / 2; cx.drawImage(img, o, o, mW, mW, 0, 0, w, w);
-    const d = cx.getImageData(0, 0, w, w).data, g = new Float32Array(w * w * 3), m = new Uint8Array(w * w);
-    for (let k = 0; k < w * w; k++) { g[k * 3] = d[k * 4]; g[k * 3 + 1] = d[k * 4 + 1]; g[k * 3 + 2] = d[k * 4 + 2]; m[k] = d[k * 4 + 3] > 128 ? 1 : 0; }
-    // the outer ring of a recorded frame is often the slot border or the next icon (blue edge pixels): only the inner icon counts
-    { const e = Math.max(1, Math.round(w * .1)); for (let yy = 0; yy < w; yy++) for (let xx = 0; xx < w; xx++) if (xx < e || yy < e || xx >= w - e || yy >= w - e) m[yy * w + xx] = 0; }
-    const over = b.frameLeft?.[x.f];   // edited by hand: what this frame means
-    out.push({ f: x.f, t: x.t - t0, left: over ?? Math.max(0, tEnd - x.t), w, g, m, src: img.src });
-  }
-  // a picture that lost the icon (it moved away while recording: mostly black) teaches nothing and only drags matches down
-  const lum = (tp) => { let v = 0, n = 0; for (let k = 0; k < tp.w * tp.w; k++) if (tp.m[k]) { v += tp.g[k * 3] + tp.g[k * 3 + 1] + tp.g[k * 3 + 2]; n++; } return n ? v / n / 3 : 0; };
-  const L0 = Math.max(...out.slice(0, 5).map(lum)), good = out.filter((tp) => lum(tp) >= L0 * .35);
-  if (good.length >= 5 && good.length < out.length) { b.badFrames = out.length - good.length; out.splice(0, out.length, ...good); }
-  b.px = Math.round(out[0]?.w / HALF) || b.px; return TPL[b.name] = out;
 }
 // Colour-aware, scale-free comparison: the icon and the screen spot are compared on the same grid (the frames are resampled
 // to the size found on screen), per colour channel with its own mean and contrast removed, so brightness, scaling blur and
@@ -151,7 +107,7 @@ export function bandProbes(tpls, lastK = 0) {
 }
 // The icon without its countdown numbers (big seconds in the middle, small minutes bottom-left): what tells one buff from another.
 export const inDigits = (i, j, w) => (j >= w * .33 && j < w * .8 && i >= w * .1 && i < w * .9) || (j >= w * .62 && i < w * .38);
-// the big seconds and the minute digit are yellow with a dark rim; the game's own looks have none, so those screen pixels are left out
+// the big seconds and the minute digit are yellow with a dark rim; the game's icons have none, so those screen pixels are left out
 const yellow = (g, q) => g[q] > 150 && g[q + 1] > 130 && g[q + 2] < 140 && g[q] - g[q + 2] > 60;
 function digitMask(tp, x, y) {
   const w = tp.w, r = Math.max(1, Math.round(w / 16)), out = new Uint8Array(w * w);
@@ -162,11 +118,10 @@ function digitMask(tp, x, y) {
   return out;
 }
 export function idAt(tp, x, y, fresh = null) {
-  const w = tp.w, e = tp.e, g = tp.gl || tp.g; let n = 0; const ma = [0, 0, 0], mb = [0, 0, 0];
-  // near-black pixels in the recording are left out: a recording made where the slot showed black (Pumpkin Pie) has black
-  // where the screen now shows the grey slot; the icon itself is what counts
+  const w = tp.w, e = tp.e, g = tp.g; let n = 0; const ma = [0, 0, 0], mb = [0, 0, 0];
+  // near-black pixels of the drawn icon are left out: the icon itself is what counts
   const dark = (q) => g[q] < 30 && g[q + 1] < 30 && g[q + 2] < 30;
-  const hid = tp.game ? digitMask(tp, x, y) : null;
+  const hid = digitMask(tp, x, y);
   const each = (f) => { for (let j = e; j < w - e; j++) for (let i = e; i < w - e; i++) { const q = (j * w + i) * 3; if (!inDigits(i, j, w) && !dark(q) && !hid?.[j * w + i]) f(q, ((y + j) * NW + x + i) * 3); } };
   each((q, p) => { for (let c = 0; c < 3; c++) { ma[c] += g[q + c]; mb[c] += NG[p + c]; } n++; });
   for (let c = 0; c < 3; c++) { ma[c] /= n; mb[c] /= n; }

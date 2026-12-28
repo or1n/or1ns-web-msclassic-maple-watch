@@ -152,12 +152,15 @@ export const lastRead = (now = Date.now()) => {
     return readRecord({ kind: k, rect: box && g ? { x: box.x, y: box.y + S.boxY0, w: box.w, h: box.h } : null, frame, value: value ? { ...value } : null, confidence: b && typeof b.score === "number" ? b.score : null, at: value ? at : 0 }, now); };
   return { hp: one("hp", S.hp), mp: one("mp", S.mp), exp: one("exp", S.exp), level: readRecord({ kind: "level" }, now) };
 };
-/** Where the classic bar's EXP number starts, as fractions of the window, with one game px (of the window height) and the px to the percentage; null when not found. */
+/** Game px from the number's start to the percentage in the newer bar: digits are 6 apart (a 1 takes 5), a comma 6, then a 2 px gap. */
+const mainSplit = (cur) => { const d = [...String(cur)]; return 3 + d.reduce((n, ch) => n + (ch === "1" ? 5 : 6), 0) + 6 * Math.floor((d.length - 1) / 3); };
+/** Where the status bar's EXP number starts, as fractions of the window, with one game px (of the window height) and the px to the
+ *  percentage; main marks the newer bottom bar. Null when not found. */
 export function expAnchor() {
-  const g = lastGrab, b = S.boxes?.exp, f = fonts?.fonts?.["statusbar-gauge"];
-  if (!g || !b?.box || b.font !== "statusbar-gauge" || !S.exp || !f) return null;
-  const H = g.y0 + g.h, split = [...String(S.exp.cur)].reduce((n, ch) => n + (f.glyphs.find((q) => q.ch === ch)?.w ?? 6), 0);
-  return { x: b.box.x / g.w, y: (b.box.y + S.boxY0) / H, unit: 1 / H, split };
+  const g = lastGrab, b = S.boxes?.exp, f = fonts?.fonts?.["statusbar-gauge"], main = !!b?.font?.startsWith("mainbar");
+  if (!g || !b?.box || !S.exp || !(main || (b.font === "statusbar-gauge" && f))) return null;
+  const H = g.y0 + g.h, at = { x: b.box.x / g.w, y: (b.box.y + S.boxY0) / H, unit: 1 / H };
+  return main ? { ...at, split: mainSplit(S.exp.cur), main } : { ...at, split: [...String(S.exp.cur)].reduce((n, ch) => n + (f.glyphs.find((q) => q.ch === ch)?.w ?? 6), 0) };
 }
 export const readCost = () => ({ readMs: typeof S.readMs === "number" && S.sharing ? S.readMs : null });
 /** The rough areas the user pinned in Setup (fractions of the window, or null = automatic). The reader finds the exact part inside them. */

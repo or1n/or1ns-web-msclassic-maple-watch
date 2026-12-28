@@ -47,6 +47,13 @@ test("whole screen px per game px at every game resolution, sprites never left o
   }
 });
 
+test("the newer bottom bar has its own gauge place", () => {
+  const at = { x: 1025 / 1920, y: 1051 / 1080, unit: 1 / 1080, split: 38, main: true };
+  const [line, bar] = coverRects(COVER, 1920, 1080, at);
+  assert.deepEqual([bar.x, bar.y, bar.w, bar.h].map(Math.round), [1000, 1062, 116, 16]);
+  assert.deepEqual([line.x, line.x + line.w].map(Math.round), [1024, 1116]);
+});
+
 test("unknown id draws nothing", () => {
   assert.equal(templateById("nope"), null);
   const ctx = recorder();

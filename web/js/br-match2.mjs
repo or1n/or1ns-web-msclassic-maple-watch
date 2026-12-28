@@ -5,34 +5,16 @@ import { createSlowWatch } from "/shared/js/slow-watch.mjs";
 import { reading } from "./reading-gate.mjs";
 import { was as wasUp, pos as posNow, best as bestNow, seenAt as seenNow, NW as nativeW, NH as nativeH, lastSec as secsNow } from "./br-match.mjs";
 import { readRecord } from "/maple-watch/js/last-read.mjs";
-import { $, SH, SRC, SW, banner, endAlert, frameAt, frameCount, frozenShown, lastSearch, preset, save, set_frozenShown, takeArea, useProc } from "./br-core.mjs";
-import { postJson, rec, recordTick } from "./br-record.mjs";
-import { GONE_MS, NG, NH, NW, TPL, bandProbes, best, idAt, inDigits, lastSec, loadTemplates, nat, patchVar, pos, prepBand, prepTpl, seenAt, takeNative, upSince, was } from "./br-match.mjs";
-import { SIZES, digLearn, digRead, eliminate, followOn, followSure, recW, rememberSize, setStatus, sizeKey, readClock, leftOf } from "./br-digits.mjs";
+import { $, SH, SRC, SW, banner, endAlert, frameAt, frameCount, frozenShown, lastSearch, preset, save, set_frozenShown, useProc } from "./br-core.mjs";
+import { GONE_MS, NG, NH, NW, TPL, bandProbes, best, idAt, lastSec, loadTemplates, nat, patchVar, pos, prepBand, prepTpl, seenAt, takeNative, upSince, was } from "./br-match.mjs";
+import { SIZES, digRead, eliminate, followOn, followSure, recW, rememberSize, setStatus, sizeKey, readClock, leftOf } from "./br-digits.mjs";
 import { goneAfter, sayLeft } from "./buff-clock.mjs";
 import { otherSize } from "./br-size.mjs";
-import { dropTemplates } from "./list-ops.mjs";
-import { troubleshooting } from "./troubleshoot.mjs";
 import { countdownStep, recast } from "./br-ui.mjs";
 
 let busy = false;
 export const known = {}, lastK = {};   // last spot each buff was seen, kept after it is gone: a recast shows up there
 export let lastColorDiff = 1, COLOR_MIN = 45;   // only clearly coloured pixels (a potion's liquid, the green +), not a tinted slot background
-// Learning from itself: a sure match (90% or more) blends the live icon into that frame, 1/8 at a time, outside the number
-// areas (the numbers differ by a few seconds within one frame), so the frames come to look like the icon on this screen
-// (its background, scaling and colours) and the match % climbs. About one frame a second per buff: almost no work.
-const learnAt = {};
-function learn(tp, x, y) {
-  const now = Date.now(), key = tp.f + "@" + tp.w; if (now - (learnAt[key] || 0) < 1000) return; learnAt[key] = now;
-  // into its own copy, used only to tell which buff it is: the recorded frame stays as it was for reading the time
-  const w = tp.w, a = 1 / 8, gl = tp.gl ??= Float32Array.from(tp.g);
-  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
-    if (inDigits(i, j, w)) continue;
-    const q = (j * w + i) * 3, p = ((y + j) * NW + x + i) * 3;
-    for (let c = 0; c < 3; c++) gl[q + c] += (NG[p + c] - gl[q + c]) * a;
-  }
-  perf.learned = (perf.learned || 0) + 1;
-}
 function bandAt(tp, x, y, st = 1) {
   prepBand(tp);
   const w = tp.w, e = tp.e, z = tp.zb, S = [0, 0, 0], Z = [0, 0, 0]; let dot = 0, cnt = 0;
@@ -61,15 +43,10 @@ export function searchTpl(tpls, near = null, lastK = 0) {
   // so a look-alike in the next slot (the other potion) cannot win on shape alone.
   const finish = (b) => {
     // the game's own looks carry no countdown numbers, so they correlate lower under them: the look is picked by the number-free score
-    if (tpls[0].game) {
-      if (b.s <= .3) return b;
-      let top = -Infinity, fit = -Infinity, at = b.k;
-      for (let k = 0; k < tpls.length; k++) { const sc = idAt(tpls[k], b.x, b.y, tpls[0]), nc = nccAt(tpls[k], b.x, b.y); if (sc > top + .005 || (sc > top - .005 && nc > fit)) { top = sc; fit = nc; at = k; } }
-      return { ...b, k: at, full: b.s, s: top };
-    }
-    if (b.s <= .5) return b;
-    for (let k = 0; k < tpls.length; k++) { const sc = nccAt(tpls[k], b.x, b.y); if (sc > b.s) b = { ...b, s: sc, k }; }
-    return { ...b, full: b.s, s: idAt(tpls[b.k], b.x, b.y, tpls[0]) };
+    if (b.s <= .3) return b;
+    let top = -Infinity, fit = -Infinity, at = b.k;
+    for (let k = 0; k < tpls.length; k++) { const sc = idAt(tpls[k], b.x, b.y, tpls[0]), nc = nccAt(tpls[k], b.x, b.y); if (sc > top + .005 || (sc > top - .005 && nc > fit)) { top = sc; fit = nc; at = k; } }
+    return { ...b, k: at, full: b.s, s: top };
   };
   if (near) {
     let n = exact(near.x - 2, near.x + 2, near.y - 2, near.y + 2);
@@ -107,11 +84,9 @@ function takenByBetter(i, hit) {
 export const MATCH = .8;
 const HOLD = .6;   // the score an icon already found may drop to while its countdown covers it
 if (new URLSearchParams(location.search).has("debug")) /** @type {any} */ (window).__bw = { setColorMin: (v) => { COLOR_MIN = v; }, idAt, get NG() { return NG; }, get cd() { return lastColorDiff; }, nccAt, searchTpl, atSize, findSize, rowSearch, TPL, pos, known, best, get NW() { return NW; }, get NH() { return NH; }, preset: () => preset() };   // the countdown numbers look alike on every icon; the sprite behind them must match too
-// The game may run at another size than when it was recorded (windowed vs full screen): the frames are resampled to the size
+// The game may run at another size than the icon files (windowed vs full screen): the pictures are resampled to the size
 // the icon has now. That size is found by trying every size and kept per buff (b.tplW).
 export const SCALED = {};
-/** The buff's frames changed: the loaded ones and every scaled copy go, and are made again at the next look. */
-export const invalidate = (name) => dropTemplates(name, TPL, SCALED);
 export function atSize(name, tpls, w) {
   const key = name + "@" + w; if (SCALED[key]) return SCALED[key];
   return SCALED[key] = tpls.map((tp) => {
@@ -124,11 +99,11 @@ export function atSize(name, tpls, w) {
       const o = (j * w + i) * 3; for (let c = 0; c < 3; c++) g[o + c] = n ? sum[c] / n : 0; m[j * w + i] = on * 2 > n ? 1 : 0;
     }
     return { ...tp, w, g, m };
-  }).map((tp) => (digLearn(name, tp.g, w, tp.left, false), tp));
+  });
 }
 export const scan = {};   // per buff: the size search in progress { w, best }
 export function findSize(b, tpls, all = false) {
-  // sizes from 35% to 160% of the recorded icon (recorded on a bigger capture, e.g. 2560 wide, the icon is half its size at 1366x768)
+  // sizes from 35% to 160% of the game icon (the icon changes size with the game's resolution and UI size)
   const w0 = tpls[0].w, maxW = Math.min(NW, NH, 96, Math.round(w0 * 1.6)), sc = scan[b.name] ??= { w: Math.max(8, Math.round(w0 * .35)), best: { s: -1, w: 0 } };
   for (let n = 0; n < (all ? 999 : 1) && sc.w <= maxW; n++, sc.w += 2) { const h = searchTpl(atSize(b.name, tpls, sc.w).slice(0, 1)); if (h.s > sc.best.s) sc.best = { s: h.s, w: sc.w }; }
   if (sc.w <= maxW) return null;   // not done yet
@@ -139,8 +114,8 @@ export function findSize(b, tpls, all = false) {
   return res;
 }
 // The buff icons change once a second, so most looks see the same picture: a sample of the area (every 7th value) is compared
-// with the last look's, and when nothing moved the look is skipped (the statuses stay as they are). It still runs in full while
-// recording, while a buff's icon size is being found, and at least once a second.
+// with the last look's, and when nothing moved the look is skipped (the statuses stay as they are). It still runs in full
+// while a buff's icon size is being found, and at least once a second.
 let lastSig = null, lastFull = 0;
 export const perf = { looks: 0, skipped: 0, ms: 0, frames0: 0, at: performance.now() };
 function unchanged() {
@@ -150,7 +125,7 @@ function unchanged() {
   lastSig = sig; return same;
 }
 let lastFrameSeen = -1;
-const resized = {};   // when the recording's own size was last tried, per buff
+const resized = {};   // when the picture's own size was last tried, per buff
 const slow = createSlowWatch({ limitMs: 150, times: 8, onSlow: (ms) => areaNotice(`Reading buffs takes ${ms} ms each time, which makes this page slow. Make the watch area smaller, or track fewer buffs.`) });
 let wasStopped = false;
 // when each buff was first not found: it has to stay away that long before the alert
@@ -171,17 +146,17 @@ async function look() {
   // no new frame from the capture (Chrome sends one only when the window changes): nothing to read at all
   // no new picture for 6 s: the shared window is minimised, covered or the capture is stuck. The last picture says nothing about the buffs now (it would
   // keep a buff "up" at 100% for ever): nothing is judged until the window moves again, and the cards say so.
-  if (useProc && !rec && t0 - frameAt > 6000) {
+  if (useProc && t0 - frameAt > 6000) {
     if (!frozenShown) { set_frozenShown(true); banner("No new picture from the shared window (minimised, covered, or the share is stuck). Buffs are not judged until it updates; stop and share it again if this stays."); }
     preset().buffs.forEach((b, i) => { if (!b.off) setStatus(i, "grey", "no new picture from the game window"); });
     forgetMisses(); return;
   }
   if (frozenShown && useProc && t0 - frameAt <= 6000) { set_frozenShown(false); $("banner")?.classList.remove("on"); }
-  if (useProc && !rec && frameCount === lastFrameSeen && t0 - lastFull < 1000) { perf.skipped++; return; }
+  if (useProc && frameCount === lastFrameSeen && t0 - lastFull < 1000) { perf.skipped++; return; }
   lastFrameSeen = frameCount;
-  if ((rec && !takeArea(true)) || !takeNative()) { perf.looks--; return; }
+  if (!takeNative()) { perf.looks--; return; }
   busy = true;
-  if (!rec && unchanged() && t0 - lastFull < 1000 && preset().buffs.every((b) => b.off || b.tplW || !TPL[b.name] || Date.now() - (sweepDone[b.name] || 0) < 30000)) { perf.skipped++; busy = false; return; }
+  if (unchanged() && t0 - lastFull < 1000 && preset().buffs.every((b) => b.off || b.tplW || !TPL[b.name] || Date.now() - (sweepDone[b.name] || 0) < 30000)) { perf.skipped++; busy = false; return; }
   lastFull = t0;
   // a map change fades the screen to black for a moment: every buff keeps its state, nothing is judged or learned meanwhile
   if (screenDark()) { forgetMisses(); const now = Date.now(); for (const k of Object.keys(was)) if (was[k]) seenAt[k] = now; for (const t of Object.values(TRK)) t.lastAt = now; lastDarkAt = now; perf.dark = (perf.dark || 0) + 1; busy = false; perf.ms += performance.now() - t0; return; }
@@ -189,27 +164,16 @@ async function look() {
     const buffs = preset().buffs;
     for (let i = 0; i < buffs.length; i++) try { checkBuff(buffs[i], i); } catch (e) { console.warn(e); setStatus(i, "grey", "error: " + e.message); }
     try { eliminate(buffs); } catch (e) { console.warn(e); }
-    if (buffs.some((b, i) => !b.off && !was[i])) diagSnap();
   } catch (e) { console.warn(e); } finally { busy = false; perf.ms += performance.now() - t0; }
-}
-// Troubleshooting: while a buff is not found, the exact watched area (as matched) is saved to the hub every 15 s, one file
-// that is overwritten (data/mwatch/recordings/_diag/area.png), with what each buff scored, to test the matching against.
-let diagAt = 0;
-function diagSnap() {
-  if (!troubleshooting() || Date.now() - diagAt < 15000 || !NW) return; diagAt = Date.now();
-  postJson("/api/mwatch/frame", { session: "_diag", file: "area.png", png: nat.toDataURL("image/png") });
-  const info = preset().buffs.map((b, i) => ({ name: b.name, tplW: b.tplW, rec: recW(b), best: best[i], pos: pos[i] || null, up: !!was[i] }));
-  postJson("/api/appstate", { app: "mwatch-diag", key: "last", value: JSON.stringify({ at: new Date().toISOString(), NW, NH, vw: SW(), vh: SH(), info }) });
 }
 function checkBuff(b, i) {
   {
     {
       if (b.off) { setStatus(i, "grey", "off"); return; }
-      if (rec && rec.i === i) { recordTick(b, i); return; }
       const raw = TPL[b.name];
       if (raw === undefined) { TPL[b.name] = null; loadTemplates(b).then((t) => { if (!t) TPL[b.name] = false; }).catch((e) => { console.warn(e); TPL[b.name] = false; }); return; }
-      if (!raw) { setStatus(i, "grey", raw === false ? "record it first" : "loading frames…"); return; }
-      // the size the icons were recorded at is tried first (same game size = same icon size: no search); the full size search runs
+      if (!raw) { setStatus(i, "grey", raw === false ? "no picture of this buff in the game files" : "loading the picture…"); return; }
+      // the game icon's own size is tried first (no search); the full size search runs
       // only when that size is not found, and after a search that found nothing it rests 30 s (searching every size costs the most)
       if (b.tplW && (b.tplW > NW || b.tplW > NH)) { delete b.tplW; delete sweepDone[b.name]; }   // a size that cannot fit the area is wrong: find it again
       if (!b.tplW && !sizeTried[b.name]) { sizeTried[b.name] = Date.now(); if (raw[0].w <= NW && raw[0].w <= NH) b.tplW = raw[0].w; }
@@ -229,11 +193,11 @@ function checkBuff(b, i) {
         if (r && r.s >= MATCH) { b.tplW = other; delete b.castW; save(); tpls = at; hit = r; }
       }
       if (hit && hit.s >= MATCH && takenByBetter(i, hit)) hit = { ...hit, s: Math.min(hit.s, MATCH - .01) };
-      // the game's own looks have no countdown numbers, so in the last minute an icon already found here scores lower: it stays at its own spot
-      if (hit && hit.s < MATCH && hit.s >= HOLD && tpls[0].game && was[i] && pos[i] && Math.abs(hit.x - pos[i].x) <= 2 && Math.abs(hit.y - pos[i].y) <= 2 && (leftOf(i) ?? 0) <= 75 && !takenByBetter(i, hit)) hit = { ...hit, s: MATCH };
+      // the game's icons have no countdown numbers, so in the last minute an icon already found here scores lower: it stays at its own spot
+      if (hit && hit.s < MATCH && hit.s >= HOLD && was[i] && pos[i] && Math.abs(hit.x - pos[i].x) <= 2 && Math.abs(hit.y - pos[i].y) <= 2 && (leftOf(i) ?? 0) <= 75 && !takenByBetter(i, hit)) hit = { ...hit, s: MATCH };
       if (hit) best[i] = hit.s;
       if (hit && hit.s >= MATCH) {
-        pos[i] = known[i] = { x: hit.x, y: hit.y }; lastK[i] = hit.k; if (hit.s >= .9) learn(tpls[hit.k], hit.x, hit.y); if (b.tplW) rememberSize(b); seenAt[i] = Date.now(); if (!was[i]) upSince[i] = Date.now(); /** @type {any} */ (window).__lastSeen = Date.now();
+        pos[i] = known[i] = { x: hit.x, y: hit.y }; lastK[i] = hit.k; if (b.tplW) rememberSize(b); seenAt[i] = Date.now(); if (!was[i]) upSince[i] = Date.now(); /** @type {any} */ (window).__lastSeen = Date.now();
         endAlert(i); delete missSince[i];
         const left = tpls[hit.k].left, rd = digRead(b, hit.x, hit.y, b.tplW);
         const s = readClock(i, b, rd, left), secs = s > 0 && s < 60 ? Math.max(1, Math.round(s)) : null;
@@ -244,7 +208,7 @@ function checkBuff(b, i) {
       } else if (countsOn(b, i)) {
         delete missSince[i];
       } else {
-        // not matched by the recording: maybe followed by its own live picture (see "learning from the game"); "held" = that picture is not there either
+        // not matched: maybe followed by the last picture seen of it (see "following a buff"); "held" = that picture is not there either
         const followed = followOn(b, i);
         if (followed === true) delete missSince[i];
         else if (was[i]) missSince[i] ??= Date.now();
@@ -275,17 +239,9 @@ function countsOn(b, i) {
 }
 export const lastSize = {}, sizeTried = {}, sweepDone = {};
 
-// ---- learning from the game, without help ----
-// Every buff that is up is followed second by second, and a picture of it is kept each second. When the buff runs out, the
-// time of each picture is known exactly (seconds before the end), so the pictures go to the buff's own live recording
-// (data/mwatch/recordings/<date>_<buff>-live). Once that recording covers 80% of the buff, it replaces the old one: the
-// buff is then matched by pictures from this very screen (its size, background, filter and colours).
-//  - Found for sure (90%+), the recording gives the time; a buff the recording no longer fits is followed by its own last
-//    live picture along the row (icons shift when another buff ends), and a missing buff takes the free slot that fits it best
-//    (elimination).
-//  - Error checks: a cycle seen from the cast gives the true length; a recast before the end (the icon turns fresh) drops the
-//    old cycle; a loss when every buff vanishes at once (map change, loading screen, minimised) is not an end; a cycle whose
-//    length differs more than 10% from the known one is dropped; a short glitch (under 3.5 s) is bridged.
+// ---- following a buff ----
+// Every buff that is up is followed from look to look by its last picture, held in memory only: icons shift when another buff
+// ends, and a missing buff takes the free slot that fits it best (elimination). A short glitch (under 3.5 s) is bridged.
 export let shareAt = 0, lastDarkAt = 0, lumaBase = 0, darkSince = 0, darkAccepted = false;
 // The game window's brightness against its usual level: under 55% of it, or near black, is a map change.
 // The whole game window is measured (a 32x18 thumbnail), not the buff row: a row with few buffs is mostly black anyway.
@@ -296,7 +252,7 @@ function screenDark() {
   let sum = 0, n = 0;
   try { tctx.drawImage(SRC(), 0, 0, 32, 18); const d = tctx.getImageData(0, 0, 32, 18).data; for (let q = 0; q < d.length; q += 4) { sum += d[q] + d[q + 1] + d[q + 2]; n++; } } catch { return false; }
   const l = sum / n / 3; if (!lumaBase) { lumaBase = l; return l < 20; }
-  const dark = l < 20 || l < lumaBase * .75;   /* recorded map changes: one look already at 25-50% while fading, black 0.3-0.5 s, back within 0.3 s */
+  const dark = l < 20 || l < lumaBase * .75;   /* measured map changes: one look already at 25-50% while fading, black 0.3-0.5 s, back within 0.3 s */
   if (!dark) { darkSince = 0; darkAccepted = false; lumaBase = lumaBase * .98 + l * .02; return false; }   // the usual level follows slow changes (a darker map), not a sudden fade
   // a fade is over in about a second. A screen that stays dark (a dark map, a window over the game) is the new normal: judging goes on, or every buff would stay "up" for ever
   const now = Date.now(); if (darkAccepted) { lumaBase = Math.min(lumaBase, l * 1.34 + 1); return false; }

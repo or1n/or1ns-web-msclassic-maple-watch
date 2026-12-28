@@ -9,20 +9,18 @@ import { buffSeconds, fmtSeconds as fmtS } from "/shared/js/skill-build.mjs";
 import { lengthOf, applyGameLength } from "./buff-length.mjs";
 import { shareBus } from "/maple-watch/js/watch-bus.mjs";
 import { SHARE_HINTS, isBlack, judgeShare } from "/shared/js/share-check.mjs";
-import { $, AREA, AREA_DEFAULT, COUNT_DEFAULT, FR, ICON, ICON_PX, SW, banner, dragFrom, drawFull, endAlert, frameGrey, frameH, frameW, loop, outlineBox, patchAt, preset, prev, readFrames, save, setArea, setIconPx, set_FR, set_dragFrom, set_frameGrey, set_loop, set_stream, set_useProc, state, stopNags, stream, takeArea, useProc, video } from "./br-core.mjs";
-import { armRecording, cfgOf, discardReview, drawReview, postJson, rec, recCfg, refFromIcon, review, rvOddOnes, rvRepeats, rvSync, rvTrim, saveRecCfg, saveReview, set_recCfg, stopRecording } from "./br-record.mjs";
+import { $, AREA, AREA_DEFAULT, COUNT_DEFAULT, FR, SW, banner, cfgOf, dragFrom, drawFull, endAlert, loop, preset, prev, readFrames, save, setArea, set_FR, set_dragFrom, set_loop, set_stream, set_useProc, state, stopNags, stream, useProc, video } from "./br-core.mjs";
 import { bgTimer } from "./bg-timer.mjs";
 import { onFps } from "/maple-watch/js/parse-rate-store.mjs";
 import { periodMs } from "/formulas/parse-rate.mjs";
-import { NH, NW, TICK_MS, TPL, pos, sessionOf, set_was, was } from "./br-match.mjs";
-import { invalidate, set_shareAt, tick } from "./br-match2.mjs";
+import { NH, NW, TICK_MS, pos, was } from "./br-match.mjs";
+import { set_shareAt, tick } from "./br-match2.mjs";
 import { SIZES, castAt, castPick, pendingCast, sizeKey, testIcon, useSize } from "./br-digits.mjs";
 import { SKB, drawAll, drawBuffs, drawSkills, openSet, recast, removeBuff, resetWatch } from "./br-ui.mjs";
 // the buff look follows the parse rate (1 to 10 a second; TICK_MS is the fallback): a new rate restarts the watch loop at once while sharing
 let tickMs = TICK_MS;
 onFps((fps) => { tickMs = periodMs(fps); if (loop) { bgTimer.stop(loop); set_loop(bgTimer.every(tick, tickMs)); } });
 
-let pendingLearn = null;
 $("slots").addEventListener("change", (e) => {
   const on = /** @type {any} */ (e.target).dataset.on;
   if (on != null) { const b = preset().buffs[on]; b.off = !/** @type {any} */ (e.target).checked; save(); endAlert(on); was[on] = false; pos[on] = null; drawBuffs(); return; }
@@ -47,81 +45,18 @@ $("slots").addEventListener("click", (e) => {
   if (t) { const b = preset().buffs[t.dataset.i], k = t.dataset.tg; b[k] = !(cfgOf(b)[{ soundOn: "sound", voiceOn: "voice", visualOn: "visual" }[k]]); save(); drawBuffs(); return; }
   const g = /** @type {any} */ (e.target).closest("[data-set]");
   if (g) { const i = Number(g.dataset.set); openSet.has(i) ? openSet.delete(i) : openSet.add(i); drawBuffs(); return; }
-  const fo = /** @type {any} */ (e.target).closest("[data-folder]");
-  if (fo) { sessionOf(preset().buffs[fo.dataset.folder]).then((ses) => postJson("/api/mwatch/open", { session: ses || "" })); return; }
   const ca = /** @type {any} */ (e.target).closest("[data-cast]"); if (ca) { castPick(Number(ca.dataset.cast)); return; }
   const te = /** @type {any} */ (e.target).closest("[data-test]"); if (te) { testIcon(Number(te.dataset.test)); return; }
   const tr = /** @type {any} */ (e.target).closest("[data-try]");
   if (tr) { const i = Number(tr.dataset.try), b = preset().buffs[i]; recast(b.name, i); setTimeout(() => endAlert(i), 4000); return; }
-  const r = /** @type {any} */ (e.target).closest("[data-rec]");
-  if (r) {
-    if (rec && rec.i === Number(r.dataset.rec)) { stopRecording(); return; }
-    if (rec) { banner(`Already recording ${preset().buffs[rec.i].name}: one buff at a time`); return; }
-    if (review && !confirm("Drop the recording that is waiting for review? Its folder moves to recordings/_discarded.")) return;
-    discardReview();
-    openRecDlg(Number(r.dataset.rec)); return;
-  }
   const d = /** @type {any} */ (e.target).closest("[data-del]"); if (d) { removeBuff(Number(d.dataset.del)); return; }
-  const b = /** @type {any} */ (e.target).closest("[data-learn]"); if (!b) return;
-  if (!stream) { banner("Share the MapleStory window first"); return; }
-  pendingLearn = Number(b.dataset.learn); prev.hidden = false; prev.scrollIntoView({ block: "nearest" }); banner(`Now click the ${preset().buffs[pendingLearn].name} icon in the preview`);
 });
 // the watched area is edited in the Setup tab (the Buff watch area); this applies the saved one at start
 setArea(AREA);
-// review of a recording: tick/untick frames, then save or discard
-$("reviewGrid").addEventListener("change", (e) => { const k = /** @type {any} */ (e.target).dataset.rv; if (k == null || !review) return; review.frames[k].keep = /** @type {any} */ (e.target).checked; drawReview(); });
-$("rvAll").addEventListener("click", () => { if (!review) return; review.frames.forEach((f) => f.keep = true); drawReview(); });
-$("rvMatch").addEventListener("click", () => { if (!review) return; review.frames.forEach((f) => f.keep = f.match); drawReview(); });
-$("rvSave").addEventListener("click", () => { if (review) saveReview(); });
-/** @type {[string, () => void][]} */
-const REVIEW_BUTTONS = [["rvTrim", rvTrim], ["rvRepeats", rvRepeats], ["rvOdd", rvOddOnes]];
-for (const [id, fn] of REVIEW_BUTTONS) $(id).addEventListener("click", () => { if (review) { fn(); drawReview(); } });
-$("rvSync").addEventListener("click", async () => { if (review) { await rvSync(); drawReview(); } });
-$("rvOpen").addEventListener("click", () => postJson("/api/mwatch/open", { session: review?.session || "" }));
-$("recOpenAll").addEventListener("click", () => postJson("/api/mwatch/open", { session: "" }));
-// Record dialog: the buff's own settings, then start
-let dlgI = null;
-function openRecDlg(i) {
-  const b = preset().buffs[i], c = cfgOf(b); dlgI = i;
-  $("recDlgHead").textContent = `Record ${b.name}`;
-  $("recHk").textContent = c.key ? `Starts when you press ${c.key === " " ? "Space" : c.key} in the game (or here), then cast the buff.` : "No hotkey set: starts at once. Set one in the buff's settings (⚙).";
-  $("recSecs").value = c.secs; $("recEvery").value = c.every;
-  $("recDlg").showModal();
-}
-$("recDlg").addEventListener("close", () => {
-  const b = preset().buffs[dlgI]; if (!b) return;
-  b.recSecs = Math.min(3600, Math.max(5, Number($("recSecs").value) || 240));
-  b.recEvery = Math.min(5000, Math.max(100, Number($("recEvery").value) || 1000));
-  set_recCfg({ ...recCfg, secs: b.recSecs, every: b.recEvery }); saveRecCfg();   // the default for the next new buff
-  save();
-  if ($("recDlg").returnValue === "go") { if (!stream) banner("Saved. Share the MapleStory window, then press Record again to start."); else armRecording(dlgI); }
-  drawBuffs();
-});
-$("tplDlg").addEventListener("close", () => {
-  if ($("tplDlg").returnValue !== "save") return;
-  const b = preset().buffs[$("tplDlg").dataset.i], tp = TPL[b.name]; if (!tp) return;
-  b.frameLeft = b.frameLeft || {};
-  document.querySelectorAll("[data-tpl]").forEach((el) => { const t = tp[/** @type {any} */ (el).dataset.tpl]; const v = Number(/** @type {any} */ (el).value); if (Math.round(t.left) !== v) { b.frameLeft[t.f] = v; t.left = v; } });
-  save(); invalidate(b.name); banner(`${b.name}: frame times saved`);
-});
-$("rvDrop").addEventListener("click", () => discardReview());
-$("review").addEventListener("cancel", (e) => { e.preventDefault(); });   // Esc does not lose a recording: Save or Discard
-// learning: click the icon in the preview; its 24x24 picture is kept
+// "Casted": click the buff's icon in the preview
 prev.addEventListener("click", (e) => {
-  if (pendingCast != null) { const r = prev.getBoundingClientRect(); castAt(Math.round((e.clientX - r.left) * NW / r.width), Math.round((e.clientY - r.top) * NH / r.height)); prev.hidden = true; return; }
-  if (pendingLearn == null || !frameGrey) return;
-  const r = prev.getBoundingClientRect();
-  let cx = Math.round((e.clientX - r.left) * prev.width / r.width), cy = Math.round((e.clientY - r.top) * prev.height / r.height);
-  // measure the icon by its dark outline around the click; if the size differs, rescale and take the picture again
-  const box = outlineBox(cx, cy);
-  if (box && Math.abs(box.size - ICON) > 2) {
-    const old = ICON_PX; setIconPx(ICON_PX * box.size / ICON); takeArea();
-    const f = old / ICON_PX; cx = Math.round(box.cx * f); cy = Math.round(box.cy * f);
-    banner(`Icon size measured: ${ICON_PX} px. Learn your other buffs again at this size.`);
-  } else if (box) { cx = box.cx; cy = box.cy; }
-  const x = Math.min(frameW - ICON, Math.max(0, Math.round(cx - ICON / 2))), y = Math.min(frameH - ICON, Math.max(0, Math.round(cy - ICON / 2)));
-  const b = preset().buffs[pendingLearn];
-  b.ref = Array.from(patchAt(x, y)); banner(`Learned ${b.name}`); pendingLearn = null; prev.hidden = true; set_was({}); save(); drawBuffs();
+  if (pendingCast == null) return;
+  const r = prev.getBoundingClientRect(); castAt(Math.round((e.clientX - r.left) * NW / r.width), Math.round((e.clientY - r.top) * NH / r.height)); prev.hidden = true;
 });
 
 // ---- picker: active buff skills and potions/food from the hub's catalogs ----
@@ -137,16 +72,16 @@ async function loadLists() {
   try { SKILLDUR = (await (await fetch("/api/skill-durations")).json()).skills || {}; } catch {}
   try { const j = await (await fetch("/api/skills")).json(); SKILLS = Array.isArray(j.skills) ? j.skills : []; } catch {}
   try { const j = await (await fetch("/api/buffs")).json(); ITEMS = (j.buffs || []).filter((x) => x.duration_min > 0); } catch {}
-  // every buff gets its clean icon from the files (by name), not the recorded one
+  // every buff gets its icon from the files (by name)
   let fixed = 0;
   for (const p of state.presets) for (const b of p.buffs) if (!b.icon) { const hit = SKILLS.find((s) => s.name === b.name) || ITEMS.find((s) => s.name === b.name); const u = hit?.icon_url; if (u) { b.icon = u; b.iconId = hit.id ?? hit.skill_id ?? null; fixed++; } }
   // known lengths: a skill from its level, a potion from its fixed duration
   for (const p of state.presets) for (const b of p.buffs) {
     if (!b.durKey && b.src !== "item") { const s = SKILLS.find((x) => x.name === b.name && SKILLDUR[durKeyOf(x)]); if (s) { b.durKey = durKeyOf(s); fixed++; } }
-    // a potion or food: the hub's time, every start, so a wrong stored or measured number is put right
+    // a potion or food: the hub's time, every start, so a wrong stored number is put right
     const it = b.durKey || b.src === "skill" ? null : ITEMS.find((x) => unent(x.name) === b.name);
     if (it && applyGameLength(b, null, it.duration_min * 60)) fixed++;
-    // no level yet: the level whose length is nearest the recorded one, else the max level
+    // no level yet: the level whose length is nearest the stored one, else the max level
     const t = durTable(b); if (t && (!b.lvl || b.lvlGuess)) { const near = b.duration ? t.reduce((k, d, j) => (d && Math.abs(d - b.duration) < Math.abs((t[k] || 0) - b.duration) ? j : k), 0) : t.length - 1; if (b.lvl !== near + 1) { b.lvl = near + 1; fixed++; } if (!b.duration) b.duration = t[near]; delete b.lvlGuess; }
     if (applyGameLength(b, durTable(b))) fixed++;
   }
@@ -242,10 +177,10 @@ $("addSel").addEventListener("click", () => {
   document.querySelectorAll("[data-cand]:checked").forEach((el) => {
     const c = CANDS[Number(/** @type {any} */ (el).dataset.cand)]; if (!c || p.buffs.some((b) => b.name === c.name)) return;
     const t = c.durKey ? SKILLDUR[c.durKey] : null, lv = c.lvl || (t ? t.length : null);
-    p.buffs.push({ name: c.name, icon: c.icon, ref: null, src: $("pkind").value === "item" ? "item" : "skill", countAt: COUNT_DEFAULT, durKey: c.durKey || null, lvl: lv, known: c.known || null, duration: c.known || c.skillSec || (t && lv ? t[lv - 1] : 0) }); added++; refFromIcon(p.buffs[p.buffs.length - 1]);
+    p.buffs.push({ name: c.name, icon: c.icon, src: $("pkind").value === "item" ? "item" : "skill", countAt: COUNT_DEFAULT, durKey: c.durKey || null, lvl: lv, known: c.known || null, duration: c.known || c.skillSec || (t && lv ? t[lv - 1] : 0) }); added++;
   });
   if (added) { save(); resetWatch(); drawBuffs(); drawCands(); }
-  banner(added ? `Added ${added}. Now press Learn picture on each.` : "Tick the buffs to add first");
+  banner(added ? `Added ${added}. Each is found by its picture from the game.` : "Tick the buffs to add first");
 });
 
 $("share").addEventListener("click", async () => {
@@ -264,8 +199,8 @@ $("share").addEventListener("click", async () => {
     if (!useProc || !FR) { set_useProc(false); await video.play(); }
     // a new capture size (window resized, or the 1366x768 cap) makes the icon another size: find it again
     if (SIZES[sizeKey()]) useSize(SIZES[sizeKey()]); else for (const b of preset().buffs) if (b.tplW && b.tplVW !== SW()) { delete b.tplW; b.tplVW = SW(); } save();
-    $("share").disabled = true; $("stop").disabled = false; $("recMap").disabled = false;
-    $("shareNote").textContent = reading.on() ? "Watching. Press a Learn button, then click that icon in the preview." : "Shared, not reading. Set the areas, then press Play.";
+    $("share").disabled = true; $("stop").disabled = false;
+    $("shareNote").textContent = reading.on() ? "Watching your buffs." : "Shared, not reading. Set the areas, then press Play.";
     set_shareAt(Date.now()); set_loop(bgTimer.every(tick, tickMs)); shareBus.set(stream);
     checkShare();
   } catch { banner("Sharing was not started"); }
@@ -291,15 +226,15 @@ bgTimer.every(checkShare, 5000); checkShare();
 function endShare() {
   bgTimer.stop(loop); set_loop(null); stopNags();
   if (stream) stream.getTracks().forEach((t) => { t.removeEventListener("ended", endShare); t.stop(); });
-  shareBus.verdict = null; shareBus.set(null); video.pause(); video.srcObject = null; set_stream(null); set_frameGrey(null); FR?.close(); set_FR(null);
-  $("share").disabled = false; $("stop").disabled = true; $("recMap").disabled = true; $("shareNote").textContent = "Sharing stopped.";
+  shareBus.verdict = null; shareBus.set(null); video.pause(); video.srcObject = null; set_stream(null); FR?.close(); set_FR(null);
+  $("share").disabled = false; $("stop").disabled = true; $("shareNote").textContent = "Sharing stopped.";
 }
 $("stop").addEventListener("click", endShare);
 $("play").addEventListener("click", () => reading.toggle());
 reading.subscribe((on) => {
   const b = $("play"); b.textContent = on ? "■ Stop reading" : "▶ Play reading"; b.classList.toggle("primary", !on);
   if (!on) stopNags();
-  if (stream) $("shareNote").textContent = on ? "Watching. Press a Learn button, then click that icon in the preview." : "Shared, not reading. Set the areas, then press Play.";
+  if (stream) $("shareNote").textContent = on ? "Watching your buffs." : "Shared, not reading. Set the areas, then press Play.";
 });
 shareBus.ask.share = () => $("share").click(); shareBus.ask.stop = endShare;
 

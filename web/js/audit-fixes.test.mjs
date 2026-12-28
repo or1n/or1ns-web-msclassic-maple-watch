@@ -1,11 +1,9 @@
-// Audit fixes of 2026-12-25 (W1, W2, W4-W7, W10, W13-W19, W21): the DOM-free steps and the parts that run under node.
+// Audit fixes of 2026-12-25 (W1, W5-W7, W10, W14, W15, W17-W19, W21): the DOM-free steps and the parts that run under node.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createSessionList } from "./session-pick.mjs";
-import { clearMaps, dropTemplates, mapLimited, removeAt, serial } from "./list-ops.mjs";
+import { clearMaps, removeAt, serial } from "./list-ops.mjs";
 import { mergePresets, writeStore } from "./preset-restore.mjs";
-import { troubleshooting, setTroubleshooting } from "./troubleshoot.mjs";
 import { bgTimer } from "./bg-timer.mjs";
 import { createValues, levelInfo, proxied } from "./overlay-values.mjs";
 import { createHpMp } from "./overlay-hpmp.mjs";
@@ -19,24 +17,6 @@ test("W1: the chosen rate window survives a reload; the old 5 min default means 
   assert.equal(normalize({ vitals: { windowMs: 300_000 } }).vitals.windowMs, 0);
   assert.equal(normalize(null).vitals.windowMs, 0);
   assert.match(readFileSync(new URL("./vitals-reader.mjs", import.meta.url), "utf8"), /^\s*S\.sprites = o\.sprites; tracker\.setWindow\(S\.windowMs\);/m);
-});
-
-test("W2: a folder recorded while the page is open wins over the fetched list; a discarded one does not", async () => {
-  let fetches = 0;
-  const list = createSessionList(async () => { fetches++; return ["20261201-000000_Haste"]; });
-  assert.equal(await list.newest("Haste", null), "20261201-000000_Haste");
-  list.add("20261225-000000_Haste");
-  assert.equal(await list.newest("Haste", "20261201-000000_Haste"), "20261225-000000_Haste");
-  list.remove("20261225-000000_Haste");
-  assert.equal(await list.newest("Haste", null), "20261201-000000_Haste");
-  assert.equal(fetches, 1);
-});
-
-test("W4: invalidating a buff drops its frames and every scaled copy, not a neighbour's", () => {
-  const tpl = { Haste: 1, "Haste@x": 2 }, scaled = { "Haste@32": 1, "Haste@34": 1, "Haste@x@32": 1 };
-  dropTemplates("Haste", tpl, scaled);
-  assert.deepEqual(Object.keys(tpl), ["Haste@x"]);
-  assert.deepEqual(Object.keys(scaled), ["Haste@x@32"]);
 });
 
 test("W5 and W18: per-place state is cleared, and a removed buff comes back where it was", () => {
@@ -89,12 +69,6 @@ test("W10: two starts make one worker, stop during a read frees the reader, stop
   await bad.start(); assert.match(bad.status.last, /^error/);
 });
 
-test("W13: troubleshooting pictures are off until switched on", () => {
-  const m = new Map(), storage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
-  assert.equal(troubleshooting(storage), false);
-  setTroubleshooting(true, storage); assert.equal(troubleshooting(storage), true);
-});
-
 test("W14: the timer calls and stops", async () => {
   let n = 0; const id = bgTimer.every(() => n++, 5);
   await new Promise((r) => setTimeout(r, 40)); bgTimer.stop(id); const seen = n;
@@ -121,12 +95,6 @@ test("W17: flushes run one after the other, and a later one waits for the earlie
 test("W19: only http addresses are wrapped by the icon route", () => {
   assert.equal(proxied("https://meowdb.com/a.png"), "/api/icon?src=https%3A%2F%2Fmeowdb.com%2Fa.png");
   assert.equal(proxied("/api/icon?src=x"), "/api/icon?src=x");
-});
-
-test("W20: limited loading keeps the order", async () => {
-  let now = 0, most = 0;
-  const out = await mapLimited([1, 2, 3, 4, 5], 2, async (x) => { most = Math.max(most, ++now); await tick(); now--; return x * 2; });
-  assert.deepEqual(out, [2, 4, 6, 8, 10]); assert.equal(most, 2);
 });
 
 test("W21: every hub preset is restored, local hotkeys are never overwritten, a full storage is reported", () => {
