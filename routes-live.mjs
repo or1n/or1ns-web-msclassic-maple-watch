@@ -1,7 +1,7 @@
 // Maple Watch's live routes: the overlay document, alerts and the link between the page and MWatch (SSE), HP/MP/EXP readings.
 // Served by the hub (routes-data.mjs); state is in memory or in the hub's data folder.
 import { createRouteTable } from "../../../shared/node/route-table.mjs";
-import { parseJsonSafe } from "../../../shared/node/schema.mjs";
+import { keepLegacyBody, needs, noBody } from "../hub/lib/legacy-body.mjs";
 import { join } from "node:path";
 import { BODY } from "../hub/lib/body-shapes.mjs";
 import { json, writeJson } from "../hub/routes-data-lib.mjs";
@@ -27,7 +27,9 @@ export function gameWindowOf(body) {
   return { found: true, hwnd: whole(body.hwnd), title: String(body.title ?? "").slice(0, 200), exe: String(body.exe ?? "").slice(0, 120), w: whole(body.w), h: whole(body.h) };
 }
 let vitalsState = { at: 0, sharing: false, hp: null, mp: null, exp: null, stats: {} };
-const MAX_CLIENTS = 20;
+const MAX_CLIENTS = 20, LAYOUT_LIMIT = 20_000, MWATCH_PREFS_LIMIT = 100_000;
+/** @type {Array<[string, number]>} */
+const MOVED = [["/api/vitals/layout", LAYOUT_LIMIT], ["/api/vitals/state", LAYOUT_LIMIT], ["/api/mwatch/prefs", MWATCH_PREFS_LIMIT]];
 
 // The buff list on disk (MWatch shows it after a hub restart, before the page is open again): without the running numbers (time left, slot),
 // which change every second; written at most once a second, one write at a time.
@@ -114,26 +116,29 @@ export const liveRoutes = createRouteTable()
       return send(req, res, 200, overlayAlert ?? { id: 0, text: "", at: 0 });
   } });
 
-/** The routes that are not on the table. Returns null when the path is not one of them. */
-export async function routeLive(req, res, p, { DATA, send, readBody }) {
+export const linkRoutes = createRouteTable()
   // How the overlays are laid out (shared by the web overlay and MWatch). GET gives the layout, and with ?w=&h= the real rectangles for a window of that size.
-  if (p === "/api/vitals/layout") {
+  .add({ method: "GET", path: "/api/vitals/layout", summary: "The overlay layout; with ?w=&h= also the rectangles for that window size.", handler: async (req, res, c) => {
+    const { send, DATA } = c;
     const file = join(DATA, "vitals-layout.json");
-    if (req.method === "GET") {
       const L = normalizeLayout(await json(file, {})), w = Math.round(Number(new URL(req.url, "http://x").searchParams.get("w"))), h = Math.round(Number(new URL(req.url, "http://x").searchParams.get("h")));
       return send(req, res, 200, { layout: L, arranged: w >= 200 && h >= 150 && w <= 16000 && h <= 9000 ? arrangeLayout(L, { w, h }) : null });
-    }
-    if (req.method === "POST") {
-      const body = parseJsonSafe(await readBody(req, 20_000)); if (!body || typeof body !== "object") return send(req, res, 400, { error: "a layout object is required" });
+  } })
+  .add({ method: "POST", path: "/api/vitals/layout", summary: "Save the overlay layout.", limit: LAYOUT_LIMIT, body: needs((b) => Object.keys(b).length > 0, "a layout object is required"), handler: async (req, res, c) => {
+    const { send, DATA } = c;
+    const file = join(DATA, "vitals-layout.json");
+      const body = c.body;
       const prev = normalizeLayout(await json(file, {})), L = normalizeLayout({ ...body, rev: prev.rev + 1 });
       await writeJson(file, L); return send(req, res, 200, { ok: true, layout: L });
-    }
-  }
+  } })
   // HP, MP and EXP as the Vitals page reads them from the game window: the newest reading and the EXP numbers, kept for an overlay or another app to read.
-  if (p === "/api/vitals/state") {
-    if (req.method === "GET") return send(req, res, 200, { ...vitalsState, age: vitalsState.at ? Date.now() - vitalsState.at : null });
-    if (req.method === "POST") {
-      const body = parseJsonSafe(await readBody(req, 20_000)), n = (v, hi = 1e15) => (Number.isFinite(Number(v)) && v !== null && v !== "" ? Math.max(0, Math.min(hi, Number(v))) : null);
+  .add({ method: "GET", path: "/api/vitals/state", summary: "The newest HP, MP and EXP reading.", handler: async (req, res, c) => {
+    const { send } = c;
+    return send(req, res, 200, { ...vitalsState, age: vitalsState.at ? Date.now() - vitalsState.at : null });
+  } })
+  .add({ method: "POST", path: "/api/vitals/state", summary: "A reading from the Maple Watch page.", limit: LAYOUT_LIMIT, body: noBody, handler: async (req, res, c) => {
+    const { send } = c;
+      const body = c.body, n = (v, hi = 1e15) => (Number.isFinite(Number(v)) && v !== null && v !== "" ? Math.max(0, Math.min(hi, Number(v))) : null);
       const bar = (b) => (b && n(b.max) ? { cur: n(b.cur), max: n(b.max), pct: Math.round((Math.min(b.cur, b.max) / b.max) * 1000) / 10 } : null);
       const e = body?.exp, st = body?.stats || {};
       // Every open Maple Watch page posts here. One page owns the state (two pages made the overlay flicker); its own "stopped" post is always taken.
@@ -145,23 +150,25 @@ export async function routeLive(req, res, p, { DATA, send, readBody }) {
         map: sanitizeMap(body?.map), session: sanitizeSession(body?.session) };
       broadcast("app", "vitals", { ...vitalsState, age: 0 });   // MWatch draws it at once, no polling
       return send(req, res, 200, { ok: true });
-    }
-  }
+  } })
   // The Maple Watch settings that must survive a browser that forgets them: each buff's hotkey, length and links, small fields only (no pictures).
-  if (p === "/api/mwatch/prefs") {
+  .add({ method: "GET", path: "/api/mwatch/prefs", summary: "Each buff's hotkey, length and links.", handler: async (req, res, c) => {
+    const { send, DATA } = c;
     const file = join(DATA, "mwatch", "prefs.json");
-    if (req.method === "GET") return send(req, res, 200, await json(file, { presets: [] }));
-    if (req.method === "POST") {
-      const body = parseJsonSafe(await readBody(req, 100_000)), str = (v, n) => String(v ?? "").slice(0, n), num = (v, hi) => (Number.isFinite(Number(v)) && v !== null && v !== "" ? Math.max(0, Math.min(hi, Number(v))) : undefined);
-      if (!Array.isArray(body?.presets)) return send(req, res, 400, { error: "presets (a list) required" });
+    return send(req, res, 200, await json(file, { presets: [] }));
+  } })
+  .add({ method: "POST", path: "/api/mwatch/prefs", summary: "Save those settings: { presets }.", limit: MWATCH_PREFS_LIMIT, body: needs((b) => Array.isArray(b.presets), "presets (a list) required"), handler: async (req, res, c) => {
+    const { send, DATA } = c;
+    const file = join(DATA, "mwatch", "prefs.json");
+      const body = c.body, str = (v, n) => String(v ?? "").slice(0, n), num = (v, hi) => (Number.isFinite(Number(v)) && v !== null && v !== "" ? Math.max(0, Math.min(hi, Number(v))) : undefined);
       const presets = body.presets.slice(0, 10).map((pr) => ({ name: str(pr?.name, 40), buffs: (Array.isArray(pr?.buffs) ? pr.buffs : []).slice(0, 60).map((b) => ({ name: str(b?.name, 80), hotkey: str(b?.hotkey, 20), off: !!b?.off, duration: num(b?.duration, 86400), countAt: num(b?.countAt, 3600), src: str(b?.src, 10), gameId: num(b?.gameId, 1e9), lvl: num(b?.lvl, 300), durKey: str(b?.durKey, 80) })).filter((b) => b.name) }));
       await writeJson(file, { updated_at: new Date().toISOString(), presets });
       return send(req, res, 200, { ok: true });
-    }
-  }
+  } })
   // Live link between the Maple Watch page and the MWatch window: the page posts its state.
   // Server-Sent Events: MWatch gets every state change at once ("state").
-  if (req.method === "GET" && p === "/api/mwatch/events") {
+  .add({ method: "GET", path: "/api/mwatch/events", summary: "Server-sent events: every change at once (?for=page).", handler: async (req, res, c) => {
+    const { send, DATA } = c;
     if (buffClients.size >= MAX_CLIENTS) return send(req, res, 503, { error: "too many open links" });
     res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
     res.write("retry: 1000\n\n");
@@ -175,7 +182,14 @@ export async function routeLive(req, res, p, { DATA, send, readBody }) {
     else if (who === "app") { const saved = await json(join(DATA, "mwatch", "buffs.json"), null); if (saved) res.write(`event: state\ndata: ${JSON.stringify({ ...saved, sharing: false, at: 0, seq: 0 })}\n\n`); }
     if (!gone) ping = setInterval(() => res.write(": ping\n\n"), 15000);
     return;
-  }
-  if (req.method === "GET" && p === "/api/mwatch/state") return send(req, res, 200, { ...buffState, age: buffState.at ? Date.now() - buffState.at : null, game: gameOut(), apps: [...buffClients].filter((c) => c.who === "app").length });
-  return null;
+  } })
+  .add({ method: "GET", path: "/api/mwatch/state", summary: "The buff list as last posted, the game window and the number of MWatch links.", handler: async (req, res, c) => {
+    const { send } = c;
+    return send(req, res, 200, { ...buffState, age: buffState.at ? Date.now() - buffState.at : null, game: gameOut(), apps: [...buffClients].filter((c) => c.who === "app").length });
+  } });
+
+/** The links between the page and MWatch. Returns null when the path is not one of them. */
+export async function routeLive(req, res, p, { DATA, send, readBody }) {
+  keepLegacyBody(req, p, readBody, MOVED);
+  return (await linkRoutes.dispatch(req, res, p, { DATA, send })) ? true : null;
 }
