@@ -1,4 +1,4 @@
-// The ONE configurable vitals panel (docs/OVERLAY-UX.md): show { hp, mp, exp, details, map, buffs } on/off, details = the info rows, buffsAttach, order.
+// The ONE configurable vitals panel (docs/overlay-ux-msclassic-maple-watch.md): show { hp, mp, exp, details, map, buffs } on/off, details = the info rows, buffsAttach, order.
 // Older documents had one panel per thing (content: exp-bar | hp-bar | mp-bar | bars | info | buffs, info.rows, attach.buffs). showFrom() reads either;
 // mirrors() writes the old fields back (derived, read-only for old clients and the frozen vectors). Pure.
 export const SHOW_KEYS = ["hp", "mp", "exp", "details", "map", "buffs"];

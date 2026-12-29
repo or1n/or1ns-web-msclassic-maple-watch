@@ -1,4 +1,4 @@
-// What the ONE Vitals panel shows (docs/OVERLAY-UX.md section 6): a switch per part (nothing ticked = no panel on screen), the detail rows, and whether
+// What the ONE Vitals panel shows (docs/overlay-ux-msclassic-maple-watch.md section 6): a switch per part (nothing ticked = no panel on screen), the detail rows, and whether
 // the details sit above or below the bars. Writes show / details / order / on, never the old content fields.
 import { html, nothing } from "/shared/js/view.mjs";
 import { segmented } from "/shared/js/segmented.mjs";

@@ -1,4 +1,4 @@
-// The Setup tab: WATCH AREAS only (docs/OVERLAY-UX.md section 4). Buff, Vitals, HP, MP, EXP and Map watch area, each a box on the game picture with its name.
+// The Setup tab: WATCH AREAS only (docs/overlay-ux-msclassic-maple-watch.md section 4). Buff, Vitals, HP, MP, EXP and Map watch area, each a box on the game picture with its name.
 // Per area: Test read, Reset to auto, Lock, and "pinned" the moment you drag it. The Map watch area also says which layout the map reader sees:
 // open panel, closed bar, or no minimap (which counts as closed). The capture line and the parse rate live here too.
 import { html, nothing } from "/shared/js/view.mjs";

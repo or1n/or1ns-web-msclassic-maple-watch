@@ -63,7 +63,7 @@ export function drawNums(ctx, text, x, y, k, color = "#b4dc3c", track = 0) {
 /** Game bar metrics for a layout box of height h: k = whole-number sprite scale, pad = the panel margin kept INSIDE the box (2 sprite px), so the panel never leaves the box or the screen. The content is 34 k tall: pad, 13 k label row, 1 k gap, 16 k gauge, pad. Same maths as AuraRender.GameBar. */
 export const gameBarMetrics = (h) => { const k = Math.max(1, Math.round(h / 34)); return { k, pad: 2 * k }; };
 /** The 10 % marks over the gauge (x, y = its top-left): none | soft | line | notch | tick (over the filled part) | blocks (the whole gauge).
- * colour ("#rrggbb") paints them solid in that colour across the whole gauge; "" = the style's own shades. docs/OVERLAY-LOOK.md. */
+ * colour ("#rrggbb") paints them solid in that colour across the whole gauge; "" = the style's own shades. docs/overlay-look-msclassic-maple-watch.md. */
 export function drawStripes(ctx, gx, y, inner, s, filled, style, colour = "") {
   const kind = style === true ? "soft" : style; if (!kind || kind === "none") return;
   const mark = (own, x, dy, w, h) => { ctx.fillStyle = colour || own; fillSnapped(ctx, x, y + dy * s, w * s, h * s); };

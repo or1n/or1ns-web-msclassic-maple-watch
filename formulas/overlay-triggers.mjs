@@ -1,4 +1,4 @@
-// Aura trigger evaluation (docs/OVERLAY-SPEC.md section 7). Pure: the same rules run in the page preview and (ported) in MWatch;
+// Aura trigger evaluation (docs/overlay-spec-msclassic-maple-watch.md section 7). Pure: the same rules run in the page preview and (ported) in MWatch;
 // both test suites read overlay-trigger-vectors.json.
 //   evaluate(aura, readings, now, prev?) -> { active, since, state }   `state` is what to pass back as `prev` next time.
 // readings = { buffs: { [id]: { active: bool, remainingSecs?: number } }, hp: { pct }, mp: { pct }, exp: { pct?, perHour?, level? },

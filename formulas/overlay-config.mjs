@@ -1,4 +1,4 @@
-// The one overlay config (Maple Watch): v4 = groups of elements, alerts and panels (docs/OVERLAY-UX.md). Pure; schema and caps: overlay-v4.mjs (v3: overlay-v3.mjs, migration: overlay-v4-migrate.mjs).
+// The one overlay config (Maple Watch): v4 = groups of elements, alerts and panels (docs/overlay-ux-msclassic-maple-watch.md). Pure; schema and caps: overlay-v4.mjs (v3: overlay-v3.mjs, migration: overlay-v4-migrate.mjs).
 //   normalizeOverlay(rawFileContent) -> v4 document (a v3 or v2 file, or nothing, is migrated; a newer v throws code "newer")
 //   normalizeOverlayV2(raw)          -> the old { v: 2, design, parts, parseFps, legacy? } reader (kept: old files and old MWatch)
 //   mergeOverlay(stored, body)       -> { ok:true, doc } | { ok:false, status: 400|409|413|422, error, current? }  (rev check, strict v3 validation)

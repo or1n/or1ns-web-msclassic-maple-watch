@@ -1,5 +1,5 @@
 // The vitals panel look (element.look.*): option set, presets and the pure layout of one bar block. Pure, no I/O.
-// Options and presets live in vitals-look.json (the editor is built from it); fields and placement rules: docs/OVERLAY-LOOK.md.
+// Options and presets live in vitals-look.json (the editor is built from it); fields and placement rules: docs/overlay-look-msclassic-maple-watch.md.
 // MWatch Core/VitalsLook.cs has the same maths, checked against vitals-look-vectors.json on both sides.
 import DATA from "./vitals-look.json" with { type: "json" };
 

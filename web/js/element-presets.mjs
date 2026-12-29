@@ -1,5 +1,5 @@
 // Templates and list operations for overlay elements (v4, formulas/overlay-v4.mjs). Pure: every template is complete and normalizes to a valid element.
-// "Add" menus offer presets only (docs/OVERLAY-UX.md sections 5 and 11): nobody starts from an empty element.
+// "Add" menus offer presets only (docs/overlay-ux-msclassic-maple-watch.md sections 5 and 11): nobody starts from an empty element.
 import { normalizeElement, V4_MAX_ELEMENTS } from "../../formulas/overlay-v4.mjs";
 
 const ICON = { on: true, size: 6, border: "none", opacity: 1, at: "middle-center" };

@@ -1,4 +1,4 @@
-// Overlay document v4 (docs/OVERLAY-UX.md section 12): groups of elements (alerts and panels), watch areas, parts, fx. Pure, no I/O.
+// Overlay document v4 (docs/overlay-ux-msclassic-maple-watch.md section 12): groups of elements (alerts and panels), watch areas, parts, fx. Pure, no I/O.
 //   normalizeV4(raw) -> complete, clamped v4 document (unknown keys dropped)    validateV4(raw) -> { ok, errors[] } strict check for posts
 // Migration v3 -> v4 and the v3/v2 writers live in overlay-v4-migrate.mjs. Words (Alert / Panel / element): overlay-words.json.
 import { ANCHORS, FONTS, BAR_STYLES, FLOWS, COND_SOURCES, COND_OPS, READOUT_STATS, textSize, TEXT_SIZE_MIN, TEXT_SIZE_MAX, V3_MAX_TEXT } from "./overlay-v3.mjs";

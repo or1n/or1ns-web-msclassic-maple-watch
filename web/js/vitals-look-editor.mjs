@@ -1,4 +1,4 @@
-// The look cards of the Vitals panel (docs/OVERLAY-LOOK.md): style, text places and sizes, bars and spacing, buffs. Choices are clicked through
+// The look cards of the Vitals panel (docs/overlay-look-msclassic-maple-watch.md): style, text places and sizes, bars and spacing, buffs. Choices are clicked through
 // (shared/js/segmented.mjs), numbers step by 0.1. A preset writes every field; editing any field makes the preset "custom".
 import { html } from "/shared/js/view.mjs";
 import { fieldRow } from "/shared/js/field-row.mjs";

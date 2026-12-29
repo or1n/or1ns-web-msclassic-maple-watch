@@ -1,4 +1,4 @@
-// Overlay document v3 (docs/OVERLAY-SPEC.md section 2): auras with trigger, display parts, layout and effects. Pure, no I/O.
+// Overlay document v3 (docs/overlay-spec-msclassic-maple-watch.md section 2): auras with trigger, display parts, layout and effects. Pure, no I/O.
 //   normalizeV3(raw)            -> a complete, clamped v3 document (unknown keys dropped)
 //   validateV3(raw)             -> { ok, errors[] } strict check for posts: unknown keys, too many auras/parts, bad ids/colours/anchors
 //   migrateV2toV3(v2)           -> v3 (design -> defaults.effects + one "Buff alert" aura, legacy kept)

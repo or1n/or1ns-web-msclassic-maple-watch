@@ -1,4 +1,4 @@
-// The v4 element renderer (docs/OVERLAY-UX.md): draws alerts and panels from the v4 document, canvas 2D like the v2/v3 renderer in overlay-render.mjs.
+// The v4 element renderer (docs/overlay-ux-msclassic-maple-watch.md): draws alerts and panels from the v4 document, canvas 2D like the v2/v3 renderer in overlay-render.mjs.
 //   renderDocument(ctx, W, H, doc, values, opts)  lays the whole document out (merged groups, individual places) and draws every visible element
 //   drawElement(ctx, el, entry, W, H, values, age, finishAt)  one element: whole-element glow / outline / opacity and the start / main / finish animation
 // Boxes come from js/element-layout.mjs (the frozen reference), motion from js/element-anim.mjs (pure function of time). Parts: text, icon, key, bar,

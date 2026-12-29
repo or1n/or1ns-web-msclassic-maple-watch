@@ -1,4 +1,4 @@
-// Effects of one element, SEPARATE from its text, icon and key (docs/OVERLAY-UX.md section 8): glow and outline for the whole element, and the start,
+// Effects of one element, SEPARATE from its text, icon and key (docs/overlay-ux-msclassic-maple-watch.md section 8): glow and outline for the whole element, and the start,
 // main and finish animation with speed and intensity;
 // the main preview plays them (elements-tab).
 import { html, nothing } from "/shared/js/view.mjs";

@@ -1,5 +1,5 @@
 // The HUD template set (ROADMAP E1): every element the readers match against, as a file in our own game extract plus its record in data/game/hud.json.
-// `checkTemplates(hub)` returns the list of problems (empty when the set is complete and every size matches the table in msclassic/docs/OVERLAY-TRACKERS.md §3).
+// `checkTemplates(hub)` returns the list of problems (empty when the set is complete and every size matches the table in msclassic/docs/overlay-trackers-msclassic.md §3).
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { decode } from "../../hub/tools/png.mjs";

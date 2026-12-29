@@ -1,4 +1,4 @@
-// The Alerts tab and the Vitals tab: one factory, two kinds (docs/OVERLAY-UX.md sections 5 to 11). Columns: list | canvas | properties.
+// The Alerts tab and the Vitals tab: one factory, two kinds (docs/overlay-ux-msclassic-maple-watch.md sections 5 to 11). Columns: list | canvas | properties.
 //   list: elements of this tab (add from a template, show/hide, up/down, copy, delete with undo), plus the group switch Individual | Merged.
 //   canvas: the game picture at 1 fps behind the elements; press selects, drag moves (3 px), release keeps selection and position (canvas-select).
 //   properties: section cards with Basic and Advanced; every number is a field row with Reset; the effects have their own card and a locked-aspect preview.

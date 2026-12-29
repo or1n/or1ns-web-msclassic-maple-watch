@@ -1,4 +1,4 @@
-// v4 element layout for the renderer (docs/OVERLAY-UX.md sections 7, 12). The maths is NOT copied: formulas/overlay-layout.mjs is the one reference
+// v4 element layout for the renderer (docs/overlay-ux-msclassic-maple-watch.md sections 7, 12). The maths is NOT copied: formulas/overlay-layout.mjs is the one reference
 // (frozen by overlay-v4-layout-vectors.json; MWatch follows the same vectors), so the page, the tests and the reference can never drift apart.
 // The relative path works in node (tests) and in the browser (/maple-watch/js/ + ../../ = the root, where /formulas is served).
 export { layoutElement, layoutDocument, placeBox } from "../../formulas/overlay-layout.mjs";

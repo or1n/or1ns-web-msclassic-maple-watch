@@ -1,4 +1,4 @@
-// v4 element animation (docs/OVERLAY-UX.md section 9): one pure function of time, shared with the reference (formulas/overlay-anim.mjs, frozen by
+// v4 element animation (docs/overlay-ux-msclassic-maple-watch.md section 9): one pure function of time, shared with the reference (formulas/overlay-anim.mjs, frozen by
 // overlay-anim-vectors.json; MWatch follows the same vectors). Start, main (loops) and finish slots; offsets are px from the icon height.
 import { animAt } from "../../formulas/overlay-anim.mjs";
 export { animAt };

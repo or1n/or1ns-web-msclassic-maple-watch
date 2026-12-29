@@ -1,4 +1,4 @@
-// v3 -> v4 migration (kept forever) and v4 -> v3 writer for old clients (docs/OVERLAY-UX.md section 12). Pure; vectors: overlay-v4-migration-vectors.json.
+// v3 -> v4 migration (kept forever) and v4 -> v3 writer for old clients (docs/overlay-ux-msclassic-maple-watch.md section 12). Pure; vectors: overlay-v4-migration-vectors.json.
 //   migrateV3toV4(v3) -> v4     toV3(v4) -> v3 (GET /api/overlay?v=3; chain toV2(toV3(v4)) for ?v=2)
 import { normalizeV3, ANCHORS } from "./overlay-v3.mjs";
 import { normalizeV4, normalizeFx, AREA_DEFAULTS, V4_LEGACY_MAX, SHOW_KEYS } from "./overlay-v4.mjs";

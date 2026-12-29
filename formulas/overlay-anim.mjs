@@ -1,4 +1,4 @@
-// Element animation as a pure function of time (docs/OVERLAY-UX.md section 9), the reference for overlay-anim-vectors.json (web renderer and MWatch must match).
+// Element animation as a pure function of time (docs/overlay-ux-msclassic-maple-watch.md section 9), the reference for overlay-anim-vectors.json (web renderer and MWatch must match).
 //   animAt(anim, t, finishAt, iconH) -> { dx, dy, scale, alpha, done }   t in ms since the element appeared; finishAt = ms when it started to leave (or null)
 // anim = { start: { kind: none|fade|slide|pop, ms }, main: { kind: none|bob|pulse|blink|shake|slide, speed, intensity 0-100 }, finish: { kind: none|fade|slide|shrink, ms } }
 // Main runs from t = 0 and loops: p = t / 1000 * speed (cycles). Offsets are px (iconH = icon height in px): bob = intensity % of iconH, lifted and back

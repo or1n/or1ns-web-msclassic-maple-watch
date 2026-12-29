@@ -1,5 +1,5 @@
 // The display parts of an element (text, icon, key; for a panel also the bar) and where the element sits. Each part has its OWN size; the key is a percent of
-// the icon (or Auto = the text line) with a Match toggle. Basic = what most people change; Advanced = fonts, colours, offsets (docs/OVERLAY-UX.md sections 6, 7).
+// the icon (or Auto = the text line) with a Match toggle. Basic = what most people change; Advanced = fonts, colours, offsets (docs/overlay-ux-msclassic-maple-watch.md sections 6, 7).
 import { html, nothing } from "/shared/js/view.mjs";
 import { anchorGrid } from "/shared/js/anchor-grid.mjs";
 import { KEY_STYLES, ICON_BORDERS, EDGES } from "/formulas/overlay-v4.mjs";
